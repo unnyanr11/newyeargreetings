@@ -150,7 +150,7 @@ async function initMailbox3D(){
   const snowBase=new THREE.Mesh(new THREE.CylinderGeometry(3.25,3.25,.18,72),snow);snowBase.position.y=-.08;scene.add(snowBase);
   const snowMound=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),snow);snowMound.scale.set(3.15,.22,1.75);snowMound.position.set(0,.02,0);snowMound.receiveShadow=true;scene.add(snowMound);
   const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
-  const group=new THREE.Group();group.add(body,roof,slot,flagStem,flag,label);scene.add(group);
+  const group=new THREE.Group();group.add(body,roof,slot,flagStem,flag,label);scene.add(group);\n  scene.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
   const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
   resize();const observer=new ResizeObserver(resize);observer.observe(threeHost);
   let yaw=0,pitch=0,distance=8.6,drag=null,frame=0,rafSnow=0;const activePointers=new Map();let pinchStart=0,pinchDistance=distance;const snowCount=window.matchMedia("(max-width:600px)").matches?85:150;const snowPositions=new Float32Array(snowCount*3),snowSpeeds=new Float32Array(snowCount);for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*8;snowPositions[i*3+1]=Math.random()*6;snowPositions[i*3+2]=(Math.random()-.5)*5;snowSpeeds[i]=.006+Math.random()*.012;}const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute("position",new THREE.BufferAttribute(snowPositions,3));const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xeaf4ff,size:.045,transparent:true,opacity:.82,sizeAttenuation:true}));scene.add(snowPoints);
@@ -174,7 +174,7 @@ async function initMailbox3D(){
   const setLetters=(n,page=0)=>{
    totalLetters=Math.max(0,Math.floor(Number(n)||0));
    letterPage=Math.max(0,Math.min(Math.floor(page),Math.max(0,Math.ceil(totalLetters/pageSize)-1)));
-   envelopeGroup.clear();envelopeMeshes.length=0;
+   for(const oldEnvelope of envelopeMeshes){oldEnvelope.traverse(part=>{if(part.geometry)part.geometry.dispose()})}envelopeGroup.clear();envelopeMeshes.length=0;
    const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first);
    for(let local=0;local<count;local++){
     const index=first+local,g=new THREE.Group();
