@@ -353,15 +353,20 @@ body[data-page="create"] .site-header{opacity:.45}
 .owner-mailbox-flag{position:absolute;z-index:4;right:-2px;top:65px;width:8px;height:44px;border-radius:4px;background:#e6b55f;transform-origin:bottom;animation:owner-flag-wave 2.8s ease-in-out infinite}
 .owner-mailbox-flag:after{content:"";position:absolute;left:0;top:0;width:35px;height:17px;border-radius:2px 7px 7px 2px;background:#e8b65f}
 .owner-mail-ground{position:absolute;z-index:4;left:0;right:0;bottom:46px;height:92px;border-bottom:3px solid #d8bd8b55;background:linear-gradient(180deg,transparent,#101d2a44)}
-.falling-mail{position:absolute;left:50%;top:-18px;width:34px;height:25px;border:1px solid #d9b77f;border-radius:3px;background:linear-gradient(145deg,#fff8e8,#e9d1a8);box-shadow:0 4px 9px #0004;opacity:0;transform:translate(-50%,-80px) scale(.55) rotate(-18deg);animation:owner-mail-fall 1.05s cubic-bezier(.2,.7,.25,1) var(--fall-delay) both;z-index:var(--layer)}
+.falling-mail{position:absolute;left:50%;top:125px;width:34px;height:25px;border:1px solid #d9b77f;border-radius:3px;background:linear-gradient(145deg,#fff8e8,#e9d1a8);box-shadow:0 4px 9px #0004;opacity:0;transform:translate(-50%,-80px) scale(.55) rotate(-18deg);animation:owner-mail-fall 5.8s ease-in-out var(--fall-delay) infinite;z-index:var(--layer);will-change:transform,opacity}
 .falling-mail:before,.falling-mail:after{content:"";position:absolute;inset:0;background:linear-gradient(145deg,transparent 49%,#caa56e 50%,transparent 52%);opacity:.65}
 .falling-mail:after{background:linear-gradient(215deg,transparent 49%,#caa56e 50%,transparent 52%)}
 @keyframes owner-mail-fall{
- 0%{opacity:0;transform:translate(-50%,-105px) scale(.5) rotate(-22deg)}
- 12%{opacity:1}
- 68%{opacity:1;transform:translate(calc(-50% + var(--land-x)),54px) scale(1) rotate(var(--land-rotate))}
- 84%{transform:translate(calc(-50% + var(--land-x)),39px) scale(1) rotate(var(--land-rotate))}
- 100%{opacity:1;transform:translate(calc(-50% + var(--land-x)),48px) scale(1) rotate(var(--land-rotate))}
+0%{opacity:0;transform:translate(-50%,-105px) scale(.48) rotate(-18deg)}
+8%{opacity:1}
+20%{opacity:1;transform:translate(calc(-50% - 24px),-48px) scale(.82) rotate(-34deg)}
+38%{opacity:1;transform:translate(calc(-50% + 35px),8px) scale(.96) rotate(24deg)}
+56%{opacity:1;transform:translate(calc(-50% + var(--land-x)),55px) scale(1) rotate(var(--land-rotate))}
+66%{opacity:1;transform:translate(calc(-50% + var(--land-x) + 8px),47px) scale(1) rotate(calc(var(--land-rotate) + 8deg))}
+78%{opacity:.92;transform:translate(calc(-50% + var(--land-x) - 5px),53px) scale(.98) rotate(calc(var(--land-rotate) - 5deg))}
+92%{opacity:0;transform:translate(calc(-50% + var(--land-x) + 14px),62px) scale(.72) rotate(calc(var(--land-rotate) + 18deg))}
+100%{opacity:0;transform:translate(-50%,-105px) scale(.48) rotate(-18deg)}
+}
 }
 .owner-mail-scene-caption{position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;color:#d4deed;font-size:12px;letter-spacing:.2px}
 .owner-mail-count{position:absolute;right:16px;top:14px;margin:0;color:#f4cf91;font-size:11px;font-weight:800;letter-spacing:1px}
@@ -386,5 +391,5 @@ body[data-page="create"] .site-header{opacity:.45}
 }
 @media(prefers-reduced-motion:reduce){
  .owner-shell,.owner-night-sky i,.owner-mailbox-flag{animation:none}
- .falling-mail{animation-duration:.01ms;animation-delay:0ms;opacity:1;transform:translate(-50%,48px) rotate(var(--land-rotate))}
+ .falling-mail{animation:none;opacity:1;transform:translate(calc(-50% + var(--land-x)),48px) rotate(var(--land-rotate))}
 }
