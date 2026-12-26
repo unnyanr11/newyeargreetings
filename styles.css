@@ -298,3 +298,15 @@ body[data-page="create"] .site-header{opacity:.45}
 .owner-stat span{font-size:10px;color:#c4cfdf}
 .draft-note{font-size:10px;color:#c4cfdf;text-align:center;margin:8px 0 0}
 @media(prefers-reduced-motion:reduce){.message-success{animation:none}}
+
+
+.reveal-celebration{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;background:radial-gradient(ellipse at center,#344d70 0%,#172940 65%,#091321 100%);color:#fff0d6;overflow:hidden}
+.reveal-celebration[hidden]{display:none!important}
+.reveal-celebration:before,.reveal-celebration:after{content:"✦　✧　✦　✧　✦　✧　✦";position:absolute;left:-10%;right:-10%;color:#f4cf91;font-size:clamp(20px,5vw,44px);letter-spacing:12px;opacity:.65;animation:celebration-drift 7s linear infinite}
+.reveal-celebration:before{top:12%}.reveal-celebration:after{bottom:12%;animation-delay:-3.5s}
+.celebration-sparkles{font-size:24px;color:#f4cf91;letter-spacing:5px;margin-bottom:22px;animation:celebration-glow 1.8s ease-in-out infinite}
+.reveal-celebration h2{font:600 clamp(42px,9vw,72px)/1.05 var(--serif);margin:10px 0 14px}
+.reveal-celebration>p:not(.eyebrow){max-width:440px;color:#d4deed;line-height:1.7;margin:0 0 26px}
+@keyframes celebration-drift{from{transform:translateX(-8%) rotate(-5deg)}to{transform:translateX(8%) rotate(5deg)}}
+@keyframes celebration-glow{50%{transform:scale(1.12);text-shadow:0 0 24px #f4cf91}}
+@media(prefers-reduced-motion:reduce){.celebration-sparkles,.reveal-celebration:before,.reveal-celebration:after{animation:none}}
