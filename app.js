@@ -1,5 +1,6 @@
 // Midnight Mail — lightweight client. Private card data is never put in URLs.
 const API_BASE = "https://lzbtieafktfgscrainjz.supabase.co/functions/v1/cards";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4ntEuc6A1r7tcaAgAXkEDA_u-O4R2SE";
 const DEVELOPER_SOCIALS = { instagram: "", facebook: "", whatsapp: "" };
 const $ = id => document.getElementById(id);
 const dialog = $("creatorDialog");
@@ -8,7 +9,7 @@ const themes = new Set(["midnight", "rose", "classic", "emerald"]);
 const defaults = { recipient: "Someone wonderful", sender: "Someone", message: "May the year ahead bring you joy, laughter and beautiful new beginnings." };
 let toastTimer, countdownTimer, currentCardId, developerPopupShown = false;
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-const API_HEADERS = { Accept: "application/json", "Content-Type": "application/json" };
+const API_HEADERS = { Accept: "application/json", "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY };
 
 function notify(message) {
   const toast = $("toast"); toast.textContent = message; toast.classList.add("show");
@@ -68,7 +69,7 @@ function renderReceivedCard(card) {
   $("openedCard").hidden = false;
 }
 async function fetchCard(id) {
-  const response = await fetch(API_BASE + "/cards/" + encodeURIComponent(id), { headers: { Accept: "application/json" }, cache: "no-store", credentials: "omit" });
+  const response = await fetch(API_BASE + "/cards/" + encodeURIComponent(id), { headers: { Accept: "application/json", apikey: SUPABASE_PUBLISHABLE_KEY }, cache: "no-store", credentials: "omit" });
   const data = await response.json().catch(() => ({}));
   if (response.status === 423) { showLockedState(data.releaseAt, data.timeZone || timeZone); return null; }
   if (response.status === 404) throw new Error("We couldn't find this letter. Check the link and try again.");
