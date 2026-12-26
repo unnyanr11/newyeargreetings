@@ -100,3 +100,26 @@ body[data-page="create"] .site-header{opacity:.45}
 .owner-count-card,.owner-link-card,.owner-countdown,.owner-actions,.owner-device-note,.owner-error{position:relative;z-index:2}
 @media(max-width:600px){.mailbox-rain-scene{height:250px}.rain-letter{font-size:calc(var(--size)*.85)}}
 @media(prefers-reduced-motion:reduce){.rain-letter{animation:none;opacity:.5;top:15%}.rain-2,.rain-4,.rain-6,.rain-8,.rain-10,.rain-12,.rain-14{display:none}}
+
+
+/* Minimal owner dashboard layout */
+.owner-shell{width:min(560px,100%);padding:24px 0}
+.owner-shell .arrival-label{margin:0 0 10px}
+.owner-shell h1{margin:0 0 20px}
+.owner-count-card,.owner-link-card,.owner-countdown{margin:12px auto;padding:18px;box-shadow:none}
+.owner-count-card small{display:none}
+.owner-link-card .owner-link-hint{margin:5px 0 8px;color:#c4cfdf;font-size:12px;line-height:1.5}
+.owner-link-card .share-link-row{margin:8px 0 12px}
+.owner-link-card .button-whatsapp{margin:0 0 15px}
+.owner-link-card .owner-access-label{display:block;margin-top:6px}
+.owner-access-warning{display:block;margin-top:8px;color:#c4cfdf;font-size:11px;line-height:1.5}
+.owner-countdown>p:last-child{margin-bottom:0}
+.owner-actions{margin-top:12px}
+.owner-device-note,.mailbox-animation,.owner-subtitle{display:none!important}
+@media(max-width:600px){
+ .owner-shell{padding:18px 0}
+ .owner-count-card,.owner-link-card,.owner-countdown{padding:15px}
+ .owner-link-card .share-link-row{flex-direction:row}
+ .owner-link-card .share-link-row input{font-size:10px}
+ .owner-link-card .share-link-row .button{padding:10px 12px}
+}
