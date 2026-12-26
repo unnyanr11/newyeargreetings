@@ -279,3 +279,22 @@ body[data-page="create"] .site-header{opacity:.45}
 .message-success h2{font:600 clamp(27px,5vw,38px) var(--serif);margin:8px 0 10px;color:var(--cream)}
 .message-success>p:not(.eyebrow){color:var(--muted);line-height:1.7;max-width:420px;margin:0 auto 22px}
 @keyframes letterArrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+
+.live-letter-preview{margin:2px 0 20px;padding:12px;border:1px solid #ffffff24;border-radius:16px;background:#ffffff08}
+.preview-topline{display:flex;justify-content:space-between;gap:8px;color:var(--gold);font-size:9px;font-weight:800;letter-spacing:1.5px;margin:0 2px 9px}
+.preview-paper{position:relative;min-height:150px;padding:22px 18px 30px;border:1px solid #d9bd8b;border-radius:7px;box-shadow:0 8px 20px #0002;text-align:left;overflow:hidden}
+.preview-paper:before{content:"";position:absolute;inset:8px;border:1px solid currentColor;opacity:.18;pointer-events:none}
+.preview-paper p:first-child{font:600 14px var(--serif);margin:0 0 12px}
+.preview-paper p:nth-child(2){font:14px/1.65 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;min-height:55px}
+.preview-seal{position:absolute;right:16px;bottom:8px;font-size:20px;opacity:.65}
+.style-lavender{background:linear-gradient(135deg,#eee7ff,#cfc0ef);color:#4d3d70}
+.style-sunset{background:linear-gradient(135deg,#ffe2c5,#f1ad91);color:#713e32}
+.revealed-message.letter-lavender{background:linear-gradient(135deg,#eee7ff,#cfc0ef);color:#4d3d70;border-color:#c3b2e5}
+.revealed-message.letter-sunset{background:linear-gradient(135deg,#ffe2c5,#f1ad91);color:#713e32;border-color:#e7ad8e}
+.owner-stats-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.owner-stat{border:1px solid #ffffff24;background:#ffffff0a;border-radius:14px;padding:13px 10px;display:flex;flex-direction:column;gap:5px}
+.owner-stat strong{font:600 18px var(--serif);color:var(--gold)}
+.owner-stat span{font-size:10px;color:#c4cfdf}
+.draft-note{font-size:10px;color:#c4cfdf;text-align:center;margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){.message-success{animation:none}}
