@@ -396,3 +396,13 @@ body[data-page="create"] .site-header{opacity:.45}
  .owner-shell,.owner-night-sky i,.owner-mailbox-flag{animation:none}
  .falling-mail{animation:none;opacity:1;transform:translate(calc(-50% + var(--land-x)),190px) rotate(var(--land-rotate))}
 }
+
+
+/* Letters become interactive only through the reveal-time check in app.js. */
+.falling-mail{padding:0;cursor:pointer;appearance:none;-webkit-appearance:none;touch-action:manipulation}
+.falling-mail:focus-visible{outline:3px solid #f4cf91;outline-offset:5px}
+.owner-share-actions{width:min(760px,100%);margin:14px auto 20px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.owner-share-actions[hidden]{display:none!important}
+.owner-share-actions p{width:100%;margin:0 0 3px;text-align:center;color:#f4cf91;font:italic 17px var(--serif)}
+.owner-share-actions .button{font-size:12px}
+@media(max-width:600px){.owner-share-actions{gap:8px}.owner-share-actions .button{flex:1;min-width:145px;padding:12px 10px}}
