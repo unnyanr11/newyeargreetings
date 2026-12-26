@@ -1,52 +1,86 @@
 # Midnight Mail — New Year 2027
 
-A responsive, frontend-first New Year greeting-card experience inspired by the charm of a letter arriving in an old-fashioned mailbox.
+Frontend for a scheduled New Year greeting-card service. Card messages are **never placed in URLs**. A share URL contains only an opaque server-generated card ID.
 
-## Features
+## Release schedule
 
-- Responsive homepage with a nostalgic house, mailbox, floating letter and subtle animations.
-- Four selectable greeting-card themes: Midnight Magic, Warm Wishes, Golden Classic and Fresh Beginnings.
-- Live card preview while composing.
-- Recipient name, sender name and message fields with sensible length limits.
-- Shareable card links and WhatsApp share action.
-- Recipient landing experience with an animated envelope-opening interaction.
-- Developer-only Instagram, Facebook and WhatsApp connection popup after the recipient opens the card.
-- Accessible labels, keyboard-friendly dialogs, focusable controls and reduced-motion support.
-- No backend or third-party runtime dependency is required for the current frontend.
+All greetings are scheduled to become available at **2027-01-01 00:00:00 Asia/Kolkata (IST, UTC+05:30)**. The backend must enforce this release time using its own trusted clock. The browser countdown is informational only and must never be treated as authorization to reveal a card.
+
+## Frontend features
+
+- Responsive nostalgic mailbox homepage with an emerging-letter animation.
+- Four card themes and live preview.
+- Card creation posts message fields to the backend.
+- Share links contain only `?card=<opaque-id>`.
+- Recipient pages request the card from the backend and show a sealed/countdown state before release.
+- Developer-only social profile popup after the greeting is opened.
+- Reduced-motion support and accessible dialogs.
+
+## Required backend API contract
+
+The frontend currently expects same-origin API routes under `/api`. Deploy these routes before enabling card creation.
+
+### POST /api/cards
+
+Request JSON:
+```json
+{
+  "recipient": "Friend",
+  "sender": "Your name",
+  "message": "Happy New Year!",
+  "theme": "midnight",
+  "releaseAt": "2027-01-01T00:00:00+05:30"
+}
+```
+
+The server must validate and store the card, enforce size limits, and return a cryptographically random, unguessable opaque ID. Never echo the card content into the URL.
+
+Response JSON:
+```json
+{ "id": "a-random-unguessable-id" }
+```
+
+### GET /api/cards/:id
+
+Before release, return HTTP **423 Locked** and JSON:
+```json
+{ "released": false, "releaseAt": "2027-01-01T00:00:00+05:30" }
+```
+
+At or after release, return HTTP 200:
+```json
+{
+  "released": true,
+  "card": {
+    "recipient": "Friend",
+    "sender": "Your name",
+    "message": "Happy New Year!",
+    "theme": "midnight"
+  }
+}
+```
+
+Before release, the server must not return the recipient, sender, message, or any other private card content. Enforce the lock in the API/database layer even if someone changes their device clock, edits JavaScript, or calls the endpoint directly.
+
+### Security and operational requirements
+
+- Use a cryptographically secure random ID with sufficient entropy; do not use sequential database IDs as public identifiers.
+- Apply server-side validation, rate limiting, request-size limits and abuse protection.
+- Use parameterized database queries and restrict database credentials to server-side environment variables.
+- Do not log card messages or expose them in analytics, error traces, URLs, referrers or social metadata before release.
+- Set `Cache-Control: no-store` on card API responses.
+- Use the database/server clock for release checks. The frontend's countdown is display-only.
+- Decide retention and deletion policy for stored greetings.
+- Add a generic Open Graph preview that does not reveal card content before release.
+
+## Backend not connected yet
+
+The frontend intentionally fails closed: if `POST /api/cards` is unavailable, it will show an error and will not generate a message-bearing fallback URL. Connect the API before accepting real cards.
+
+## Developer social links
+
+Edit `DEVELOPER_SOCIALS` at the top of `app.js` with the developer's public HTTPS profile URLs. These are developer profiles only; users do not create profiles.
 
 ## Run locally
 
-Open `index.html` in a browser, or serve this directory with any static web server.
-
-## Configure the developer's social links
-
-Edit the `DEVELOPER_SOCIALS` object at the top of `app.js`:
-
-```js
-const DEVELOPER_SOCIALS = {
-  instagram: "https://www.instagram.com/your_username/",
-  facebook: "https://www.facebook.com/your_profile/",
-  whatsapp: "https://wa.me/91XXXXXXXXXX"
-};
-```
-
-Only the developer's profiles are displayed. Leave a value blank to hide that platform. Use full HTTPS URLs.
-
-## Backend integration later
-
-This version deliberately works without a backend. Card contents are encoded in the share URL, so anyone with the link can read the greeting and the contents are not private or tamper-proof. Do not put sensitive information in a card.
-
-When the backend is ready, replace URL-encoded card payloads with:
-- A server-generated card ID and a short public share slug.
-- Server-side validation and length limits.
-- Stored card content with an optional expiry date and delete/revoke action.
-- Rate limiting and abuse prevention for card creation.
-- Optional sender ownership/authentication if users need to manage cards.
-- OpenGraph metadata generated per card if rich WhatsApp/social previews are required.
-- Privacy-conscious analytics, if desired.
-
-The frontend's recipient route currently expects query parameters (`?card=1&to=...&from=...&message=...&theme=...`). This can be swapped for a backend lookup using a short card slug later.
-
-## Deployment
-
-This is a static site. It can be hosted on GitHub Pages, Vercel, Netlify or any static hosting provider. No build step is required.
+Open `index.html` in a browser for the static homepage, or serve the directory with a local static server. Card creation and recipient lookup require the API described above.
