@@ -189,6 +189,6 @@ body[data-page="create"] .site-header{opacity:.45}
 }
 @media(max-width:600px){
  .owner-shell{max-height:82dvh;padding:42px 16px calc(18px + env(safe-area-inset-bottom))}
- .owner-close{right:12px;bottom:calc(82dvh - 52px)}
+ .owner-close{right:12px;top:calc(18dvh + env(safe-area-inset-top) + 12px)}
 }
 @media(prefers-reduced-motion:reduce){.owner-shell{animation:none}}
