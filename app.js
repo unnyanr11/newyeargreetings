@@ -233,8 +233,6 @@ async function initMailbox3D(){
   letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><div class="envelope-access-list" role="group" aria-label="Open a letter from this page"></div>';mailboxView.insertAdjacentElement("afterend",letterPageControl);
   letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1));
   letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1));
-  mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reveal:()=>{doorTarget=-Math.PI/1.9;revealActive=true;sparkles.forEach(p=>{p.mesh.visible=true;p.mesh.position.set((Math.random()-.5)*1.6,3.1+Math.random()*.7,.7);p.v.set((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5);p.life=1})},reset:()=>{yaw=0;pitch=0;distance=8.6;camera.position.set(0,2.7,distance);camera.lookAt(0,1.75,0)}};
-  setLetters(Number($("ownerMessageTotal")?.textContent||0));
   const pickEnvelope=e=>{
    if(!ownerReleased||!envelopeMeshes.length)return;
    const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
@@ -243,7 +241,7 @@ async function initMailbox3D(){
   };
   renderer.domElement.addEventListener("click",pickEnvelope);
   const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
-  mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reset:()=>{yaw=0;pitch=0;distance=8.6;camera.position.set(0,2.7,distance);camera.lookAt(0,1.75,0)}};
+  mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reveal:()=>{doorTarget=-Math.PI/1.9;revealActive=true;sparkles.forEach(p=>{p.mesh.visible=true;p.mesh.position.set((Math.random()-.5)*1.6,3.1+Math.random()*.7,.7);p.v.set((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5);p.life=1})},reset:()=>{yaw=0;pitch=0;distance=8.6;camera.position.set(0,2.7,distance);camera.lookAt(0,1.75,0)}};
   setLetters(Number($("ownerMessageTotal")?.textContent||0));
  }catch(error){console.error("3D mailbox could not initialize:",error);threeHost.classList.add("three-fallback")}
 }
