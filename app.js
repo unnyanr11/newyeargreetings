@@ -24,24 +24,10 @@ function renderMailboxScene(total){
  ground.replaceChildren();
  host.classList.toggle("has-mail",n>0);
  if(countLabel){countLabel.hidden=n===0;countLabel.textContent=n+" "+(n===1?"letter received":"letters received");}
- if(n===0){caption.textContent="Your mailbox is waiting for its first letter.";return;}
- caption.textContent=n===1?"A letter has arrived for you.":"Your wishes are arriving one by one.";
- const fragment=document.createDocumentFragment();
- for(let i=0;i<n;i++){
-  const letter=document.createElement("button");
-  letter.type="button";letter.className="falling-mail";
-  letter.setAttribute("aria-label","A sealed New Year letter. Click to open when the reveal time arrives.");
-  letter.disabled=false;
-  const lane=((i*37)%13)-6;
-  const tilt=((i*17)%31)-15;
-  letter.style.setProperty("--land-x",lane*15+"px");
-  letter.style.setProperty("--land-rotate",tilt+"deg");
-  letter.style.setProperty("--fall-delay",i*115+"ms");
-  letter.style.setProperty("--layer",String(i+1));
-  fragment.append(letter);
- }
- ground.append(fragment);
- host.setAttribute("aria-label",n+" "+(n===1?"letter":"letters")+" received. "+(n===1?"One letter is":"All "+n+" letters are")+" falling from the mailbox.");
+ if(n===0){caption.textContent="Your mailbox is waiting for its first letter.";if(mailbox3d)mailbox3d.setLetters(0);return;}
+ caption.textContent=n===1?"A letter has arrived. Tap its envelope to open it after the reveal.":"Your letters are arriving. Tap any envelope after the reveal to read it.";
+ if(mailbox3d)mailbox3d.setLetters(n);
+ host.setAttribute("aria-label",n+" "+(n===1?"letter":"letters")+" received. Individual 3D envelopes are waiting below the mailbox.");
 }
 function renderOwnerMessages(messages){
  ownerMessages=Array.isArray(messages)?messages:[];
@@ -65,7 +51,7 @@ function renderOwnerMessages(messages){
  update();const unread=ownerMessages.length-Object.values(read).filter(Boolean).length;const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(unread);const latest=$("ownerLatestStatus");if(latest)latest.textContent=ownerMessages.length?"Revealed":"None";host.hidden=false;
 }
 
-async function openFallingLetter(){
+async function openFallingLetter(index=0){
  if(!mailboxId)return;
  const token=get(OWNER_TOKEN_KEY);
  if(!token){toast("Open your private mailbox link to continue.");return}
@@ -74,11 +60,30 @@ async function openFallingLetter(){
   if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
   ownerReleased=true;$("ownerStatus").textContent="Your messages are revealed.";
   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
-  renderOwnerMessages(d.messages||[]);
-  $("ownerRevealedMessages").scrollIntoView({behavior:"smooth",block:"start"});
+  ownerMessages=Array.isArray(d.messages)?d.messages:[];
+  renderOwnerMessages(ownerMessages);
+  showLetterReader(Math.max(0,Math.min(index,ownerMessages.length-1)));
  }catch(e){$("ownerError").textContent=e.message}
 }
-async function openOwner(id){mailboxId=id;showOnly("my-mailbox");$("ownerError").textContent="";try{let token=get(OWNER_TOKEN_KEY),d=null;if(token){try{d=await api("/owner/"+token)}catch(e){if(!/invalid or expired/i.test(e.message))throw e;token=null}}if(!token){throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");}$("ownerGreeting").textContent="Your mailbox, "+d.ownerName;count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);countdown(d.releaseAt,"ownerCountdown");$("ownerStatus").textContent=d.released?"Your messages are revealed.":"Your mailbox is sealed until the countdown ends.";if(d.released){$("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);$("ownerShareActions").hidden=false}else{$("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";}}catch(e){$("ownerError").textContent=e.message}}
+function showLetterReader(index){
+ const m=ownerMessages[index];if(!m)return;
+ let modal=$("individualLetterReader");
+ if(!modal){
+  modal=document.createElement("section");modal.id="individualLetterReader";modal.className="individual-letter-reader";
+  modal.innerHTML='<div class="individual-letter-card" role="dialog" aria-modal="true" aria-labelledby="individualLetterTitle"><button type="button" class="individual-letter-close" aria-label="Close letter">×</button><p class="eyebrow">A NEW YEAR WISH · 2027</p><p class="individual-letter-index"></p><h2 id="individualLetterTitle"></h2><p class="individual-letter-body"></p><div class="individual-letter-nav"><button type="button" class="button button-quiet letter-prev">← Previous</button><button type="button" class="button button-gold letter-next">Next letter →</button></div></div>';
+  document.body.append(modal);
+  modal.querySelector(".individual-letter-close").addEventListener("click",()=>modal.hidden=true);
+  modal.addEventListener("click",e=>{if(e.target===modal)modal.hidden=true});
+  modal.querySelector(".letter-prev").addEventListener("click",()=>showLetterReader(Math.max(0,Number(modal.dataset.index)-1)));
+  modal.querySelector(".letter-next").addEventListener("click",()=>showLetterReader(Math.min(ownerMessages.length-1,Number(modal.dataset.index)+1)));
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal&&!modal.hidden)modal.hidden=true});
+ }
+ modal.dataset.index=String(index);modal.querySelector(".individual-letter-index").textContent="LETTER "+(index+1)+" OF "+ownerMessages.length;
+ modal.querySelector("h2").textContent=m.sender_name||"A friend";modal.querySelector(".individual-letter-body").textContent=m.message||"";
+ modal.querySelector(".letter-prev").disabled=index===0;modal.querySelector(".letter-next").disabled=index===ownerMessages.length-1;
+ modal.hidden=false;
+}
+async function openOwner(id){mailboxId=id;showOnly("my-mailbox");$("ownerError").textContent="";try{let token=get(OWNER_TOKEN_KEY),d=null;if(token){try{d=await api("/owner/"+token)}catch(e){if(!/invalid or expired/i.test(e.message))throw e;token=null}}if(!token){throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");}$("ownerGreeting").textContent="Your mailbox, "+d.ownerName;count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);countdown(d.releaseAt,"ownerCountdown");$("ownerStatus").textContent=d.released?"Your messages are revealed.":"Your mailbox is sealed until the countdown ends.";if(d.released){$("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);$("ownerShareActions").hidden=false;if(mailbox3d){mailbox3d.resize();mailbox3d.setLetters(d.messageCount)}}else{$("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";}}catch(e){$("ownerError").textContent=e.message}}
 function renderMessages(messages){count(messages.length);$("messageList").replaceChildren();$("revealedCount").textContent=messages.length+" message"+(messages.length===1?"":"s")+" collected";if(!messages.length){const p=document.createElement("p");p.textContent="No messages were submitted."; $("messageList").append(p);return}for(const m of messages){const a=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p");a.className="revealed-message letter-"+(m.letter_style||"classic");h.textContent=m.sender_name;p.textContent=m.message;a.append(h,p);$("messageList").append(a)}}
 async function openLetter(id){mailboxId=id;showOnly("letter");$("letterOwnerName").textContent="Your mailbox";try{const d=await api("/mailboxes/"+id);$("letterOwnerName").textContent=d.ownerName+"’s mailbox";$("letterCountdown").textContent="Reveal: "+new Date(d.releaseAt).toLocaleString()}catch(e){$("letterOwnerName").textContent="Your mailbox is ready";$("letterCountdown").textContent=""}}
 async function loadMailbox(id){mailboxId=id;showOnly("mailbox");$("arrivalCopy").textContent="Leave your name and a New Year message. Every wish stays sealed until the reveal.";try{const d=await api("/mailboxes/"+id);if(!d.released)writeCache("mailbox:"+id,d);$("arrivalTitle").textContent="A New Year mailbox for "+d.ownerName;$("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";const publicCounter=$("messageCounter");if(publicCounter)publicCounter.hidden=true;countdown(d.releaseAt,"tapHint");if(d.released){$("submissionPanel").hidden=true;$("senderCountdownPanel").hidden=true;$("revealedMessages").hidden=false;renderMessages(d.messages||[]);$("arrivalCopy").textContent="The New Year wishes have been revealed.";const celebration=$("revealCelebration");if(celebration){celebration.hidden=false;document.body.classList.add("new-year-reveal")}}else{$("submissionPanel").hidden=false;$("revealedMessages").hidden=true;restoreDraft(id);updateLivePreview();}}catch(e){$("arrivalTitle").textContent="Mailbox not found";$("arrivalCopy").textContent=e.message;$("submissionPanel").hidden=true;$("tapHint").textContent=""}}
@@ -94,7 +99,7 @@ $("closeCelebration")?.addEventListener("click",()=>{$("revealCelebration").hidd
 async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast("Link copied!")}catch{$(id).select();toast("Select and copy your link.")}}
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
-$("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter()});
+$("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
 const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
 let mailbox3d=null;
 async function initMailbox3D(){
@@ -151,8 +156,37 @@ async function initMailbox3D(){
   threeHost.addEventListener("keydown",keyControl);threeHost.tabIndex=0;threeHost.setAttribute("role","img");threeHost.setAttribute("aria-label","Interactive 3D mailbox. Drag to rotate, use the mouse wheel or plus and minus keys to zoom.");
 
   threeHost.addEventListener("pointerdown",pointerDown);threeHost.addEventListener("pointermove",pointerMove);threeHost.addEventListener("pointerup",pointerEnd);threeHost.addEventListener("pointercancel",pointerEnd);
-  const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;renderer.render(scene,camera)};animate();
-  mailbox3d={renderer,scene,camera,observer,frame,reset:()=>{yaw=0;pitch=0;distance=8.6;camera.position.set(0,2.7,distance);camera.lookAt(0,1.75,0)}};
+  threeHost.addEventListener("pointerup",e=>{if(!drag)pickEnvelope(e)});
+  const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;const now=performance.now();for(const g of envelopeMeshes){const u=Math.max(0,Math.min(1,(now-g.userData.started)/1800));const ease=1-Math.pow(1-u,3);g.position.y=4.1+(g.userData.letterIndex%4)*.18+(g.userData.landY-(4.1+(g.userData.letterIndex%4)*.18))*ease+Math.sin(now*.004+g.userData.letterIndex)*.035*(1-u);g.position.x=g.userData.landX+Math.sin(now*.002+g.userData.letterIndex)*.09*(1-u);g.rotation.z+=(Math.sin(now*.003+g.userData.letterIndex)*.025-g.rotation.z)*.02;}const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;renderer.render(scene,camera)};animate();
+  const envelopeGroup=new THREE.Group();scene.add(envelopeGroup);
+  const envelopePaper=new THREE.MeshStandardMaterial({color:0xf5e5c9,roughness:.82});
+  const envelopeFlap=new THREE.MeshStandardMaterial({color:0xd8b98e,roughness:.8});
+  const sealMat=new THREE.MeshStandardMaterial({color:0xb84e50,roughness:.42,metalness:.08});
+  const envelopeMeshes=[];const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let letterPick=null;
+  const setLetters=n=>{
+   envelopeGroup.clear();envelopeMeshes.length=0;
+   const count=Math.min(24,Math.max(0,n));
+   for(let i=0;i<count;i++){
+    const g=new THREE.Group();
+    const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075,4,.025),envelopePaper);g.add(body);
+    const flap=new THREE.Mesh(new THREE.ConeGeometry(.34,.25,3),envelopeFlap);flap.rotation.z=Math.PI;flap.rotation.x=Math.PI/2;flap.position.set(0,.03,.055);g.add(flap);
+    const seal=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),sealMat);seal.position.set(0,-.015,.105);g.add(seal);
+    const col=i%6,row=Math.floor(i/6),x=(col-2.5)*.72,z=1.0+row*.58;
+    g.position.set(x,4.1+(i%4)*.18,z);g.rotation.set((i%3)*.08,(i%5)*.12,((i%7)-3)*.08);
+    g.userData={letterIndex:i,landY:.19+row*.012,started:performance.now()+i*95,landX:x};
+    envelopeGroup.add(g);envelopeMeshes.push(g);
+   }
+  };
+  const pickEnvelope=e=>{
+   if(!ownerReleased||!envelopeMeshes.length)return;
+   const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+   raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(envelopeMeshes,true)[0];
+   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx))openFallingLetter(idx)}
+  };
+  renderer.domElement.addEventListener("click",pickEnvelope);
+  const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+  mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reset:()=>{yaw=0;pitch=0;distance=8.6;camera.position.set(0,2.7,distance);camera.lookAt(0,1.75,0)}};
+  setLetters(Number($("ownerMessageTotal")?.textContent||0));
  }catch(error){console.error("3D mailbox could not initialize:",error);threeHost.classList.add("three-fallback")}
 }
 initMailbox3D();
