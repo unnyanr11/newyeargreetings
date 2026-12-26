@@ -359,14 +359,17 @@ body[data-page="create"] .site-header{opacity:.45}
 @keyframes owner-mail-fall{
 0%{opacity:0;transform:translate(-50%,-105px) scale(.48) rotate(-18deg)}
 5%{opacity:1}
-24%{opacity:1;transform:translate(calc(-50% - 24px),-48px) scale(.82) rotate(-34deg)}
-48%{opacity:1;transform:translate(calc(-50% + 35px),8px) scale(.96) rotate(24deg)}
-68%{opacity:1;transform:translate(calc(-50% + var(--land-x)),55px) scale(1) rotate(var(--land-rotate))}
-78%{opacity:1;transform:translate(calc(-50% + var(--land-x) + 8px),47px) scale(1) rotate(calc(var(--land-rotate) + 8deg))}
-88%{opacity:.92;transform:translate(calc(-50% + var(--land-x) - 5px),53px) scale(.98) rotate(calc(var(--land-rotate) - 5deg))}
-96%{opacity:0;transform:translate(calc(-50% + var(--land-x) + 14px),62px) scale(.72) rotate(calc(var(--land-rotate) + 18deg))}
+12%{opacity:1;transform:translate(calc(-50% - 30px),-86px) scale(.62) rotate(-28deg)}
+22%{opacity:1;transform:translate(calc(-50% + 29px),-67px) scale(.72) rotate(20deg)}
+32%{opacity:1;transform:translate(calc(-50% - 32px),-43px) scale(.82) rotate(-25deg)}
+42%{opacity:1;transform:translate(calc(-50% + 31px),-18px) scale(.9) rotate(22deg)}
+52%{opacity:1;transform:translate(calc(-50% - 27px),7px) scale(.95) rotate(-19deg)}
+62%{opacity:1;transform:translate(calc(-50% + 25px),29px) scale(1) rotate(17deg)}
+72%{opacity:1;transform:translate(calc(-50% - 18px),47px) scale(1) rotate(-13deg)}
+82%{opacity:1;transform:translate(calc(-50% + 15px),55px) scale(1) rotate(10deg)}
+91%{opacity:.9;transform:translate(calc(-50% - 8px),60px) scale(.96) rotate(-6deg)}
+97%{opacity:0;transform:translate(calc(-50% + 5px),65px) scale(.8) rotate(4deg)}
 100%{opacity:0;transform:translate(-50%,-105px) scale(.48) rotate(-18deg)}
-}
 }
 .owner-mail-scene-caption{position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;color:#d4deed;font-size:12px;letter-spacing:.2px}
 .owner-mail-count{position:absolute;right:16px;top:14px;margin:0;color:#f4cf91;font-size:11px;font-weight:800;letter-spacing:1px}
