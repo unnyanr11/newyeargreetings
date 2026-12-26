@@ -144,7 +144,7 @@ async function initMailbox3D(){
  if(!mailboxView||!threeHost||mailbox3d)return;
  try{
   const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
-  const {RoundedBoxGeometry}=await import("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js");
+  class RoundedBoxGeometry extends THREE.BoxGeometry{constructor(width,height,depth){super(width,height,depth,4,4,4)}}
   const scene=new THREE.Scene();scene.background=null;
   const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,2.7,8.6);camera.lookAt(0,1.75,0);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
