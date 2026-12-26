@@ -192,3 +192,14 @@ body[data-page="create"] .site-header{opacity:.45}
  .owner-close{right:12px;top:calc(18dvh + env(safe-area-inset-top) + 12px)}
 }
 @media(prefers-reduced-motion:reduce){.owner-shell{animation:none}}
+
+/* Visible progress feedback while creating a mailbox */
+#mailboxForm button[type="submit"].is-loading{opacity:.9;cursor:wait;pointer-events:none}
+#mailboxForm button[type="submit"].is-loading:before{
+ content:"";display:inline-block;width:13px;height:13px;margin-right:9px;
+ border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+ vertical-align:-2px;animation:mailbox-submit-spin .7s linear infinite
+}
+#mailboxForm button:disabled{opacity:.65;cursor:not-allowed}
+@keyframes mailbox-submit-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#mailboxForm button[type="submit"].is-loading:before{animation:none}}
