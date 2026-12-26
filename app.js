@@ -95,31 +95,53 @@ async function copy(id){try{await navigator.clipboard.writeText($(id).value);toa
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter()});
-const mailboxView=$("ownerMailScene"),mailboxArt=mailboxView?.querySelector(".owner-mailbox-art");
-if(mailboxView&&mailboxArt){
- let dragStart=null,dragMoved=false,viewX=0,viewY=0;
- mailboxView.addEventListener("pointerdown",e=>{
-  if(e.target.closest(".falling-mail"))return;
-  dragStart={x:e.clientX,y:e.clientY,viewX,viewY,pointerId:e.pointerId};dragMoved=false;
-  mailboxView.setPointerCapture(e.pointerId);mailboxView.classList.add("is-dragging");
- });
- mailboxView.addEventListener("pointermove",e=>{
-  if(!dragStart||dragStart.pointerId!==e.pointerId)return;
-  const dx=e.clientX-dragStart.x,dy=e.clientY-dragStart.y;
-  if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;
-  viewY=Math.max(-24,Math.min(24,dragStart.viewY+dx*.22));
-  viewX=Math.max(-16,Math.min(16,dragStart.viewX-dy*.16));
-  mailboxArt.style.setProperty("--view-rotate-x",viewX+"deg");
-  mailboxArt.style.setProperty("--view-rotate-y",viewY+"deg");
- });
- const endMailboxDrag=e=>{
-  if(!dragStart||e.pointerId!==dragStart.pointerId)return;
-  dragStart=null;mailboxView.classList.remove("is-dragging");
- };
- mailboxView.addEventListener("pointerup",endMailboxDrag);
- mailboxView.addEventListener("pointercancel",endMailboxDrag);
- mailboxView.addEventListener("lostpointercapture",()=>{dragStart=null;mailboxView.classList.remove("is-dragging")});
+const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
+let mailbox3d=null;
+async function initMailbox3D(){
+ if(!mailboxView||!threeHost||mailbox3d)return;
+ try{
+  const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
+  const {RoundedBoxGeometry}=await import("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js");
+  const scene=new THREE.Scene();scene.background=null;
+  const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,2.7,8.6);camera.lookAt(0,1.75,0);
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+  renderer.domElement.setAttribute("aria-hidden","true");threeHost.replaceChildren(renderer.domElement);
+  const hemi=new THREE.HemisphereLight(0xdceaff,0x59432f,2.0);scene.add(hemi);
+  const key=new THREE.DirectionalLight(0xffdfb0,3.2);key.position.set(-3,7,5);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x8fb9ff,1.8);rim.position.set(4,3,-4);scene.add(rim);
+  const wood=new THREE.MeshStandardMaterial({color:0x96633f,roughness:.78});
+  const red=new THREE.MeshStandardMaterial({color:0xc94e50,roughness:.38,metalness:.12});
+  const roofMat=new THREE.MeshStandardMaterial({color:0xf18b78,roughness:.35,metalness:.1});
+  const dark=new THREE.MeshStandardMaterial({color:0x43232c,roughness:.5});
+  const gold=new THREE.MeshStandardMaterial({color:0xe8b65f,roughness:.45,metalness:.2});
+  const snow=new THREE.MeshStandardMaterial({color:0xe5edf0,roughness:.92});
+  const post=new THREE.Mesh(new RoundedBoxGeometry(.2,2.55,.2,4,.045),wood);post.position.set(0,1.28,0);scene.add(post);
+  const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,1.28,1.12,8,.22),red);body.position.set(0,3.05,0);scene.add(body);
+  const roof=new THREE.Mesh(new RoundedBoxGeometry(2.18,.32,1.2,8,.15),roofMat);roof.position.set(0,3.77,0);scene.add(roof);
+  const slot=new THREE.Mesh(new RoundedBoxGeometry(.86,.12,.035,6,.055),dark);slot.position.set(0,3.34,.574);scene.add(slot);
+  const flagStem=new THREE.Mesh(new RoundedBoxGeometry(.09,.72,.09,4,.035),gold);flagStem.position.set(1.08,3.48,.05);scene.add(flagStem);
+  const flag=new THREE.Mesh(new RoundedBoxGeometry(.48,.24,.09,4,.06),gold);flag.position.set(1.29,3.72,.05);scene.add(flag);
+  const labelCanvas=document.createElement("canvas");labelCanvas.width=512;labelCanvas.height=160;
+  const ctx=labelCanvas.getContext("2d");ctx.fillStyle="#ffe0ad";ctx.font="bold 88px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("2027",256,82);
+  const labelTexture=new THREE.CanvasTexture(labelCanvas);labelTexture.colorSpace=THREE.SRGBColorSpace;
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(1.12,.35),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,3.02,.572);scene.add(label);
+  const snowBase=new THREE.Mesh(new THREE.CylinderGeometry(3.25,3.25,.18,72),snow);snowBase.position.y=-.08;scene.add(snowBase);
+  const snowMound=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),snow);snowMound.scale.set(3.15,.22,1.75);snowMound.position.set(0,.02,0);scene.add(snowMound);
+  const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
+  const group=new THREE.Group();group.add(body,roof,slot,flagStem,flag,label);scene.add(group);
+  const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+  resize();const observer=new ResizeObserver(resize);observer.observe(threeHost);
+  let yaw=0,pitch=0,drag=null,frame=0;
+  const pointerDown=e=>{if(e.target.closest(".falling-mail"))return;drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId};threeHost.setPointerCapture(e.pointerId);mailboxView.classList.add("is-dragging")};
+  const pointerMove=e=>{if(!drag||drag.id!==e.pointerId)return;yaw=Math.max(-.85,Math.min(.85,drag.yaw+(e.clientX-drag.x)*.009));pitch=Math.max(-.28,Math.min(.28,drag.pitch-(e.clientY-drag.y)*.006));camera.position.set(Math.sin(yaw)*8.6,2.7+pitch*5,Math.cos(yaw)*8.6);camera.lookAt(0,1.75,0)};
+  const pointerEnd=e=>{if(drag&&drag.id===e.pointerId){drag=null;mailboxView.classList.remove("is-dragging")}};
+  threeHost.addEventListener("pointerdown",pointerDown);threeHost.addEventListener("pointermove",pointerMove);threeHost.addEventListener("pointerup",pointerEnd);threeHost.addEventListener("pointercancel",pointerEnd);
+  const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;renderer.render(scene,camera)};animate();
+  mailbox3d={renderer,scene,camera,observer,frame,reset:()=>{yaw=0;pitch=0;camera.position.set(0,2.7,8.6);camera.lookAt(0,1.75,0)}};
+ }catch(error){console.error("3D mailbox could not initialize:",error);threeHost.classList.add("three-fallback")}
 }
+initMailbox3D();
 $("rotateOwnerLink").addEventListener("click",async()=>{const b=$("rotateOwnerLink");b.disabled=true;try{const r=await api("/mailboxes/"+encodeURIComponent(mailboxId)+"/owner-link",{method:"POST",body:JSON.stringify({ownerToken:get(OWNER_TOKEN_KEY)})});if(!r.ownerToken)throw Error("The service did not return a new owner link.");if(!set(OWNER_TOKEN_KEY,r.ownerToken))throw Error("Browser storage is unavailable. Save the new private link immediately.");$("rotatedOwnerLink").value=ownerUrl(r.ownerToken);$("rotateOwnerResult").hidden=false;toast("Private owner link replaced. The previous link is invalid.")}catch(e){$("ownerError").textContent=e.message}finally{b.disabled=false}});
 $("copyRotatedOwnerLink").addEventListener("click",()=>copy("rotatedOwnerLink"));
 $("ownerRevealButton").addEventListener("click",()=>navigate("/mailbox/"+mailboxId+"?view=public"));
