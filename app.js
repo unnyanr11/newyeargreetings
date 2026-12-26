@@ -95,6 +95,31 @@ async function copy(id){try{await navigator.clipboard.writeText($(id).value);toa
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter()});
+const mailboxView=$("ownerMailScene"),mailboxArt=mailboxView?.querySelector(".owner-mailbox-art");
+if(mailboxView&&mailboxArt){
+ let dragStart=null,dragMoved=false,viewX=0,viewY=0;
+ mailboxView.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".falling-mail"))return;
+  dragStart={x:e.clientX,y:e.clientY,viewX,viewY,pointerId:e.pointerId};dragMoved=false;
+  mailboxView.setPointerCapture(e.pointerId);mailboxView.classList.add("is-dragging");
+ });
+ mailboxView.addEventListener("pointermove",e=>{
+  if(!dragStart||dragStart.pointerId!==e.pointerId)return;
+  const dx=e.clientX-dragStart.x,dy=e.clientY-dragStart.y;
+  if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;
+  viewY=Math.max(-24,Math.min(24,dragStart.viewY+dx*.22));
+  viewX=Math.max(-16,Math.min(16,dragStart.viewX-dy*.16));
+  mailboxArt.style.setProperty("--view-rotate-x",viewX+"deg");
+  mailboxArt.style.setProperty("--view-rotate-y",viewY+"deg");
+ });
+ const endMailboxDrag=e=>{
+  if(!dragStart||e.pointerId!==dragStart.pointerId)return;
+  dragStart=null;mailboxView.classList.remove("is-dragging");
+ };
+ mailboxView.addEventListener("pointerup",endMailboxDrag);
+ mailboxView.addEventListener("pointercancel",endMailboxDrag);
+ mailboxView.addEventListener("lostpointercapture",()=>{dragStart=null;mailboxView.classList.remove("is-dragging")});
+}
 $("rotateOwnerLink").addEventListener("click",async()=>{const b=$("rotateOwnerLink");b.disabled=true;try{const r=await api("/mailboxes/"+encodeURIComponent(mailboxId)+"/owner-link",{method:"POST",body:JSON.stringify({ownerToken:get(OWNER_TOKEN_KEY)})});if(!r.ownerToken)throw Error("The service did not return a new owner link.");if(!set(OWNER_TOKEN_KEY,r.ownerToken))throw Error("Browser storage is unavailable. Save the new private link immediately.");$("rotatedOwnerLink").value=ownerUrl(r.ownerToken);$("rotateOwnerResult").hidden=false;toast("Private owner link replaced. The previous link is invalid.")}catch(e){$("ownerError").textContent=e.message}finally{b.disabled=false}});
 $("copyRotatedOwnerLink").addEventListener("click",()=>copy("rotatedOwnerLink"));
 $("ownerRevealButton").addEventListener("click",()=>navigate("/mailbox/"+mailboxId+"?view=public"));
