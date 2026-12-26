@@ -142,6 +142,7 @@ async function initMailbox3D(){
  }catch(error){console.error("3D mailbox could not initialize:",error);threeHost.classList.add("three-fallback")}
 }
 initMailbox3D();
+$("ownerViewReset")?.addEventListener("click",()=>{if(mailbox3d)mailbox3d.reset();});
 $("rotateOwnerLink").addEventListener("click",async()=>{const b=$("rotateOwnerLink");b.disabled=true;try{const r=await api("/mailboxes/"+encodeURIComponent(mailboxId)+"/owner-link",{method:"POST",body:JSON.stringify({ownerToken:get(OWNER_TOKEN_KEY)})});if(!r.ownerToken)throw Error("The service did not return a new owner link.");if(!set(OWNER_TOKEN_KEY,r.ownerToken))throw Error("Browser storage is unavailable. Save the new private link immediately.");$("rotatedOwnerLink").value=ownerUrl(r.ownerToken);$("rotateOwnerResult").hidden=false;toast("Private owner link replaced. The previous link is invalid.")}catch(e){$("ownerError").textContent=e.message}finally{b.disabled=false}});
 $("copyRotatedOwnerLink").addEventListener("click",()=>copy("rotatedOwnerLink"));
 $("ownerRevealButton").addEventListener("click",()=>navigate("/mailbox/"+mailboxId+"?view=public"));
