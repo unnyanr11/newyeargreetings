@@ -345,7 +345,7 @@ body[data-page="create"] .site-header{opacity:.45}
 .owner-night-sky i:nth-child(4){right:34%;top:35%;font-size:24px;animation-delay:-.4s}
 .owner-night-sky i:nth-child(5){left:21%;top:47%;font-size:13px;animation-delay:-1.6s}
 .owner-mailbox-art{position:absolute;z-index:3;left:50%;top:48px;width:250px;height:280px;transform:translateX(-50%) scale(1.12);transform-origin:top center}
-.owner-mailbox-post{position:absolute;left:84px;top:137px;width:22px;height:78px;border-radius:4px 4px 0 0;background:linear-gradient(90deg,#65432f,#c08b59 50%,#704a34);box-shadow:4px 0 8px #0003}
+.owner-mailbox-post{position:absolute;left:84px;top:137px;width:22px;height:190px;border-radius:4px 4px 0 0;background:linear-gradient(90deg,#65432f,#c08b59 50%,#704a34);box-shadow:4px 0 8px #0003}
 .owner-mailbox-body{position:absolute;left:9px;top:49px;width:172px;height:111px;border:4px solid #eaa18b;border-radius:62px 62px 18px 18px;background:linear-gradient(145deg,#ff8874 0%,#c9474c 58%,#8f2c3d 100%);box-shadow:inset 0 8px 14px #ffffff25,0 14px 25px #0005}
 .owner-mailbox-roof{position:absolute;z-index:1;left:7px;top:39px;width:176px;height:35px;border:2px solid #e99a83;border-radius:55% 55% 12px 12px;background:linear-gradient(#ffb09a,#c84b52)}
 .owner-mailbox-slot{position:absolute;z-index:2;left:47px;top:14px;width:74px;height:12px;border-radius:10px;background:#542936;box-shadow:inset 0 3px 5px #0008}
