@@ -16,3 +16,9 @@
   48%,88%{transform:perspective(80px) rotateX(0) skewY(5deg)}
 }
 @media(prefers-reduced-motion:reduce){.floating-letter,.mailbox-door{animation:none}}
+
+/* Sealed letter state before the scheduled New Year release. */
+.envelope-button.sealed{cursor:not-allowed;filter:drop-shadow(0 12px 18px #0005) saturate(.72)}
+.envelope-button.sealed .envelope-paper{transform:translateY(0)!important;opacity:1!important}
+.envelope-button.sealed .envelope-heart{color:#8f3439}
+.envelope-button:disabled{opacity:.88}
