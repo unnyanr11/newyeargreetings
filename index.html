@@ -9,7 +9,8 @@
 <section class="closing-section"><div class="closing-decoration">✦　✧　✦</div><p class="eyebrow">Make this New Year unforgettable</p><h2>Let the wishes<br>find their way to you.</h2><p>Share your mailbox. Collect the love. Read it all at midnight.</p><button class="button button-gold button-large" data-create-mailbox>Create my mailbox →</button></section>
 </main>
 <footer class="site-footer"><div class="footer-brand">✉ Midnight Mail <span>· 2027</span></div><p>Made with a little New Year magic.</p></footer>
-<dialog class="creator-dialog" id="creatorDialog" aria-labelledby="creatorTitle"><div class="dialog-top"><div><p class="eyebrow">Your own little mailbox</p><h2 id="creatorTitle">Create your mailbox</h2><p class="dialog-intro">Your friends will use one link to leave messages for you.</p></div><button class="icon-button" id="closeCreator" aria-label="Close">×</button></div><form id="mailboxForm"><label class="field"><span>Your name</span><input id="ownerName" maxlength="48" required placeholder="Enter your name" autocomplete="name"></label><div class="privacy-note">Your mailbox will reveal all submitted messages at <strong>00:00 on 1 January 2027</strong> in your device's timezone. That timezone is fixed when you create it.</div><div class="form-error" id="formError" role="alert"></div><div class="dialog-actions"><button type="button" class="button button-quiet" id="cancelCreator">Cancel</button><button type="submit" class="button button-gold">Create mailbox →</button></div></form><section class="share-result" id="shareResult" hidden aria-live="polite"><div class="result-icon">📬</div><h3>Your mailbox is ready!</h3><p>Share this link publicly. Anyone with it can leave a New Year message for you.</p><div class="share-link-row"><input id="shareUrl" readonly aria-label="Public mailbox link"><button class="button button-dark" id="copyLink">Copy</button></div><div class="share-actions"><a class="button button-whatsapp" id="whatsappShare" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a></div></section></dialog>
+<dialog class="creator-dialog" id="creatorDialog" aria-labelledby="creatorTitle"><div class="dialog-top"><div><p class="eyebrow">Your own little mailbox</p><h2 id="creatorTitle">Create your mailbox</h2><p class="dialog-intro">Your friends will use one link to leave messages for you.</p></div><button class="icon-button" id="closeCreator" aria-label="Close">×</button></div><form id="mailboxForm"><label class="field"><span>Your name</span><input id="ownerName" maxlength="48" required placeholder="Enter your name" autocomplete="name"></label><div class="privacy-note">Your mailbox will reveal all submitted messages at <strong>00:00 on 1 January 2027</strong> in your device's timezone. That timezone is fixed when you create it.</div><div class="form-error" id="formError" role="alert"></div><div class="dialog-actions"><button type="button" class="button button-quiet" id="cancelCreator">Cancel</button><button type="submit" class="button button-gold">Create mailbox →</button></div></form><section class="share-result" id="shareResult" hidden aria-live="polite"><div class="result-icon">✉</div><h3>Your mailbox is ready!</h3><p>Save these links. Close this window to view your illustrated mailbox.</p><label for="shareUrl">PUBLIC LINK</label><div class="share-link-row"><input id="shareUrl" readonly aria-label="Public mailbox link"><button class="button button-dark" id="copyLink">Copy</button></div><a class="button button-whatsapp" id="whatsappShare" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a><label for="shareOwnerUrl">PRIVATE OWNER LINK</label><div class="share-link-row"><input id="shareOwnerUrl" readonly aria-label="Private owner link"><button class="button button-dark" id="copyOwnerLink">Copy</button></div><small class="owner-access-warning">Keep this private link secret. Anyone with it can access your owner dashboard and revealed messages.</small></section></dialog>
+<section class="letter-screen" id="letterScreen" hidden><div class="letter-page"><p class="eyebrow">MIDNIGHT MAIL · 2027</p><div class="letter-illustration" aria-label="An illustrated red mailbox with a letter envelope" role="img"><div class="letter-stars">✦　✧　✦　·　✧</div><div class="scene-ground"></div><div class="scene-post"></div><div class="scene-mailbox"><div class="scene-flag"></div><div class="scene-slot"></div><span>2027</span></div><div class="scene-envelope"><div class="envelope-flap"></div><span>✉</span></div></div><h1 id="letterOwnerName">Your mailbox</h1><p class="letter-copy">Your New Year mailbox is ready. Your letters are waiting to arrive.</p><p class="letter-countdown" id="letterCountdown"></p><button class="button button-gold button-large" id="openLetterMailbox">View my mailbox →</button></div></section>
 <section class="owner-screen" id="ownerScreen" hidden>
   <div class="owner-shell">
     <button class="owner-close" id="closeOwner" aria-label="Close mailbox dashboard" title="Close mailbox">×</button>
@@ -18,22 +19,6 @@
     <div class="owner-count-card">
       <strong id="ownerMessageTotal">0</strong>
       <span id="ownerMessageLabel">messages received</span>
-    </div>
-    <div class="owner-link-card">
-      <label for="ownerPublicLink">PUBLIC LINK</label>
-      <p class="owner-link-hint">Share this link so people can send you messages.</p>
-      <div class="share-link-row">
-        <input id="ownerPublicLink" readonly aria-label="Public mailbox link">
-        <button class="button button-dark" id="ownerCopyLink">Copy</button>
-      </div>
-      <a class="button button-whatsapp" id="ownerWhatsApp" href="#" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-      <label for="ownerAccessLink" class="owner-access-label">PRIVATE OWNER LINK</label>
-      <p class="owner-link-hint">Save this link to open your mailbox on any device.</p>
-      <div class="share-link-row">
-        <input id="ownerAccessLink" readonly aria-label="Private owner link">
-        <button class="button button-dark" id="ownerAccessCopy">Copy</button>
-      </div>
-      <small class="owner-access-warning">Keep this link private. Anyone with it can access your owner dashboard and revealed messages.</small>
     </div>
     <div class="owner-countdown">
       <p class="eyebrow">REVEAL COUNTDOWN</p>
