@@ -1,86 +1,46 @@
 # Midnight Mail — New Year 2027
 
-Frontend for a scheduled New Year greeting-card service. Card messages are **never placed in URLs**. A share URL contains only an opaque server-generated card ID.
+A lightweight static greeting-card frontend backed by Supabase Edge Functions and a private Postgres table. Card content is never included in share URLs.
 
-## Release schedule
+## Release and privacy model
 
-All greetings are scheduled to become available at **2027-01-01 00:00:00 Asia/Kolkata (IST, UTC+05:30)**. The backend must enforce this release time using its own trusted clock. The browser countdown is informational only and must never be treated as authorization to reveal a card.
+- The browser detects the sender's IANA timezone with `Intl.DateTimeFormat().resolvedOptions().timeZone`.
+- The server calculates the instant corresponding to 2027-01-01 00:00 in that timezone and stores it as UTC `timestamptz`.
+- The sender's timezone and release instant are fixed at creation; recipient timezone and later travel do not change release.
+- The database is private: RLS is enabled and browser roles have no table grants.
+- The Edge Function checks release time before fetching private fields. Before release it returns only `released:false` and `releaseAt`.
+- The browser countdown is informational only. A click always rechecks the backend.
+- Share URLs contain only a 32-character random opaque ID.
 
-## Frontend features
+## Supabase resources
 
-- Responsive nostalgic mailbox homepage with an emerging-letter animation.
-- Four card themes and live preview.
-- Card creation posts message fields to the backend.
-- Share links contain only `?card=<opaque-id>`.
-- Recipient pages request the card from the backend and show a sealed/countdown state before release.
-- Developer-only social profile popup after the greeting is opened.
-- Reduced-motion support and accessible dialogs.
+Project: `lzbtieafktfgscrainjz` (MidnightMail, eu-west-1)
 
-## Required backend API contract
+- Table: `public.greeting_cards`
+- Edge Function: `cards` at `/functions/v1/cards`
+- Database fields are bounded: recipient/sender 48 chars, message 420 chars, fixed theme enum, IANA timezone, release timestamp and expiry timestamp.
+- Lookup is by unique public ID; expiry has an index.
+- Service credentials remain inside the Edge Function. The frontend contains only the publishable API key.
 
-The frontend currently expects same-origin API routes under `/api`. Deploy these routes before enabling card creation.
+## API
 
-### POST /api/cards
+The function accepts:
+- `POST /functions/v1/cards/cards` with `recipient`, `sender`, `message`, `theme`, and `timeZone`.
+- `GET /functions/v1/cards/cards/:id`.
 
-Request JSON:
-```json
-{
-  "recipient": "Friend",
-  "sender": "Your name",
-  "message": "Happy New Year!",
-  "theme": "midnight",
-  "releaseAt": "2027-01-01T00:00:00+05:30"
-}
-```
+Responses use `Cache-Control: no-store`. Creation rejects invalid zones, themes, empty messages and cards whose local New Year release has already passed.
 
-The server must validate and store the card, enforce size limits, and return a cryptographically random, unguessable opaque ID. Never echo the card content into the URL.
+## Frontend
 
-Response JSON:
-```json
-{ "id": "a-random-unguessable-id" }
-```
+- Responsive nostalgic mailbox layout and four themes.
+- Live preview and 420-character counter.
+- Accessible dialogs, keyboard focus, reduced-motion support and smooth GPU-friendly transitions.
+- No message-bearing URLs, client-side release authority, polling or Realtime subscription.
 
-### GET /api/cards/:id
+## Operational follow-up
 
-Before release, return HTTP **423 Locked** and JSON:
-```json
-{ "released": false, "releaseAt": "2027-01-01T00:00:00+05:30" }
-```
-
-At or after release, return HTTP 200:
-```json
-{
-  "released": true,
-  "card": {
-    "recipient": "Friend",
-    "sender": "Your name",
-    "message": "Happy New Year!",
-    "theme": "midnight"
-  }
-}
-```
-
-Before release, the server must not return the recipient, sender, message, or any other private card content. Enforce the lock in the API/database layer even if someone changes their device clock, edits JavaScript, or calls the endpoint directly.
-
-### Security and operational requirements
-
-- Use a cryptographically secure random ID with sufficient entropy; do not use sequential database IDs as public identifiers.
-- Apply server-side validation, rate limiting, request-size limits and abuse protection.
-- Use parameterized database queries and restrict database credentials to server-side environment variables.
-- Do not log card messages or expose them in analytics, error traces, URLs, referrers or social metadata before release.
-- Set `Cache-Control: no-store` on card API responses.
-- Use the database/server clock for release checks. The frontend's countdown is display-only.
-- Decide retention and deletion policy for stored greetings.
-- Add a generic Open Graph preview that does not reveal card content before release.
-
-## Backend not connected yet
-
-The frontend intentionally fails closed: if `POST /api/cards` is unavailable, it will show an error and will not generate a message-bearing fallback URL. Connect the API before accepting real cards.
-
-## Developer social links
-
-Edit `DEVELOPER_SOCIALS` at the top of `app.js` with the developer's public HTTPS profile URLs. These are developer profiles only; users do not create profiles.
+The table includes `expires_at` set to 30 days after release and an index to support cleanup. A scheduled retention cleanup still needs to be enabled in this project; do not treat expiry timestamps alone as automatic deletion. Add rate limiting at the edge/gateway before promoting to a high-traffic public launch. Test create, locked read, released read, malformed IDs, CORS and abuse controls before announcing the service.
 
 ## Run locally
 
-Open `index.html` in a browser for the static homepage, or serve the directory with a local static server. Card creation and recipient lookup require the API described above.
+Serve the static files with any static HTTP server. The deployed Supabase Edge Function is the API. No secrets belong in the repository.
