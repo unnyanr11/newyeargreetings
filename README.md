@@ -39,7 +39,7 @@ Responses use `Cache-Control: no-store`. Creation rejects invalid zones, themes,
 
 ## Operational follow-up
 
-The table includes `expires_at` set to 30 days after release and an index to support cleanup. A scheduled retention cleanup still needs to be enabled in this project; do not treat expiry timestamps alone as automatic deletion. Add rate limiting at the edge/gateway before promoting to a high-traffic public launch. Test create, locked read, released read, malformed IDs, CORS and abuse controls before announcing the service.
+The table includes `expires_at` set to 30 days after release and an index to support cleanup. An active Supabase Cron job named `midnight-mail-expired-card-cleanup` deletes expired rows daily at 03:15 UTC. Add rate limiting at the edge/gateway before promoting to a high-traffic public launch. Test create, locked read, released read, malformed IDs, CORS and abuse controls before announcing the service.
 
 ## Run locally
 
