@@ -1,30 +1,30 @@
 # Midnight Mail — New Year 2027
 
-A public New Year mailbox. A user creates one mailbox link and shares it publicly. Anyone with the link can submit their name and a message. Messages remain private until the mailbox's fixed reveal time, then all messages are shown together.
+A multi-page public New Year mailbox. A mailbox owner creates one link and shares it publicly. Anyone with the link can leave their name and a New Year message. Messages remain sealed until the owner's fixed local New Year reveal instant.
+
+## Pages
+- `/` — home page
+- `/how` — how it works
+- `/create` — mailbox creation flow
+- `/dashboard` — owner dashboard on the creator's browser
+- `/mailbox/:id` — public message submission and post-reveal view
+
+Vercel rewrites clean routes to the static app entrypoint. The frontend router uses browser history for back/forward navigation and short CSS transitions for screen changes.
 
 ## Release model
-- The mailbox owner’s browser supplies its IANA timezone when creating the mailbox.
-- The backend calculates 2027-01-01 00:00 in that timezone and stores the resulting UTC instant. The owner's timezone and release instant do not change if they travel later.
-- All messages submitted to that mailbox share the same release instant.
-- Message submission closes at release time. Before release, GET returns mailbox owner and release time only, never message content.
-- After release, GET returns the submitted messages. Public link contains only an opaque random mailbox ID.
+The browser sends its IANA timezone only at mailbox creation. The backend calculates 00:00 on 1 January 2027 in that timezone and stores the UTC release instant. The timezone itself is not stored. Message content is never returned before release; submissions close at the release instant. Public URLs contain only a random opaque mailbox ID.
 
-## Backend
-Supabase project: MidnightMail (`lzbtieafktfgscrainjz`).
-- `public.mailboxes`: mailbox owner, public ID, timezone, release and expiry.
-- `public.mailbox_messages`: sender name and message, linked to mailbox.
-- `public.mailbox_rate_limits`: hashed IP rate-limit buckets.
-- RLS enabled; browser roles have no table grants. Edge Function `cards` accesses tables server-side.
-- Daily Cron deletes mailboxes expired 30 days after reveal; message rows cascade-delete.
-- Edge function rate limits mailbox creation and message submission by hashed client IP, per one-hour bucket.
+## Database
+- `mailboxes`: `id`, `public_id`, `owner_name`, `release_at`, `browser_id`
+- `mailbox_messages`: `id`, `mailbox_id`, `sender_name`, `message`
+- `mailbox_rate_limits`: `bucket_key`, `bucket_start`, `hits`
+
+RLS is enabled. Browser roles do not access tables directly; the `cards` Edge Function uses server-side credentials. Daily cleanup removes mailboxes 30 days after reveal and rate-limit buckets older than two days.
 
 ## API
-- `POST /mailboxes`: create a mailbox using `ownerName` and `timeZone`.
-- `POST /mailboxes/:id/messages`: submit `senderName` and `message`.
-- `GET /mailboxes/:id`: before reveal returns locked status only; after reveal returns all messages (maximum 500 per mailbox response).
+- `POST /mailboxes` — create using `ownerName`, `timeZone`, and `browserId`
+- `POST /mailboxes/:id/messages` — submit `senderName` and `message`
+- `GET /mailboxes/:id` — returns locked status/count before release and messages after release
 
-## Frontend
-Static HTML/CSS/JS; deploy on Vercel with the root directory `./` and preset `Other`. No build command, install command, or environment variables required. The public Supabase publishable key is in the browser; service credentials remain server-side.
-
-## Notes
-The release time is fixed per mailbox owner's timezone. Submissions are limited to 48 characters for names and 420 characters for messages. The API applies a basic IP-based limit of 3 mailbox creations/hour and 12 submissions/hour. For very large public campaigns, add CAPTCHA/Turnstile and edge-level abuse controls.
+## Deployment
+Static frontend; no build or install command required. Deploy the repository root to Vercel. `vercel.json` provides clean route rewrites. The browser uses a public Supabase publishable key; server credentials remain inside Supabase.
