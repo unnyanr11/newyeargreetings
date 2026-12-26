@@ -250,3 +250,24 @@ body[data-page="create"] .site-header{opacity:.45}
 #revealedMessages{transform-origin:top center}
 #revealedMessages.reveal-opening{animation:message-unseal .75s cubic-bezier(.2,.75,.25,1) both}
 @media(prefers-reduced-motion:reduce){.owner-message,#revealedMessages.reveal-opening{animation:none}}
+
+
+/* Sender letter design choices */
+.letter-style-picker{border:0;padding:0;margin:0 0 20px;min-width:0}
+.letter-style-picker legend{font-size:12px;font-weight:800;margin-bottom:10px}
+.letter-style-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.letter-style-option{position:relative;cursor:pointer}
+.letter-style-option input{position:absolute;opacity:0;pointer-events:none}
+.style-swatch{min-height:78px;border:2px solid transparent;border-radius:12px;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:4px;transition:border-color .18s,transform .18s}
+.style-swatch b{font:600 16px var(--serif)}.style-swatch small{font-size:10px;opacity:.78}
+.style-classic{background:#fff0d5;color:#513b2b}.style-rose{background:#f4dce2;color:#713b4d}
+.style-midnight{background:linear-gradient(135deg,#192943,#33486a);color:#ffe4b2}
+.style-emerald{background:linear-gradient(135deg,#174b42,#327565);color:#e4f2d6}
+.letter-style-option input:checked+.style-swatch{border-color:#c18d45;transform:translateY(-2px);box-shadow:0 5px 16px #0002}
+.letter-style-option input:focus-visible+.style-swatch{outline:3px solid #c18d45;outline-offset:3px}
+.revealed-message.letter-classic{background:#fff0d5;color:#513b2b;border-color:#e2c99f}
+.revealed-message.letter-rose{background:#f4dce2;color:#713b4d;border-color:#dfb7c3}
+.revealed-message.letter-midnight{background:linear-gradient(135deg,#192943,#33486a);color:#fff0d2;border-color:#657b9d}
+.revealed-message.letter-emerald{background:linear-gradient(135deg,#174b42,#327565);color:#eff8df;border-color:#78a994}
+.revealed-message.letter-classic p,.revealed-message.letter-rose p,.revealed-message.letter-midnight p,.revealed-message.letter-emerald p{color:inherit}
+@media(max-width:520px){.letter-style-options{gap:8px}.style-swatch{min-height:72px;padding:10px}}
