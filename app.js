@@ -60,7 +60,7 @@ function renderOwnerMessages(messages){
  const summary=document.createElement("p");summary.className="owner-read-summary";
  const key="mm-read:"+mailboxId;
  let read={};try{read=JSON.parse(localStorage.getItem(key)||"{}")}catch{}
- const update=()=>{const n=Object.values(read).filter(Boolean).length;summary.textContent=n+" of "+ownerMessages.length+" marked as read";};
+ const update=()=>{const n=Object.values(read).filter(Boolean).length;summary.textContent=n+" of "+ownerMessages.length+" marked as read";const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(ownerMessages.length-n);};
  host.append(heading,summary);
  ownerMessages.forEach((m,i)=>{
   const card=document.createElement("article");card.className="revealed-message owner-message letter-"+(m.letter_style||"classic")+(read[i]?" is-read":"");
