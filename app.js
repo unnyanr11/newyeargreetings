@@ -30,6 +30,7 @@ function showOwnerRevealCelebration(){
   el.innerHTML='<canvas class="owner-fireworks" aria-hidden="true"></canvas><div class="owner-reveal-celebration-card" role="dialog" aria-modal="true" aria-labelledby="ownerRevealHeading"><div class="owner-reveal-confetti" aria-hidden="true">✦ ✧ ✦ ✧ ✦</div><p class="eyebrow">THE WAIT IS OVER</p><h2 id="ownerRevealHeading">Your wishes have arrived!</h2><p>Your New Year letters are ready. Choose any envelope in the 3D scene to open it.</p><button type="button" class="button button-gold">Open my letters ✉</button></div>';
   document.body.append(el);
   el.querySelector("button").addEventListener("click",()=>{dismissOwnerReveal();$("ownerMailScene").scrollIntoView({behavior:"smooth",block:"center"});mailbox3d?.reveal()});
+  document.addEventListener("keydown",e=>{if(!el.hidden&&e.key==="Escape")dismissOwnerReveal()});
   el.addEventListener("click",e=>{if(e.target===el)dismissOwnerReveal()});
   const canvas=el.querySelector("canvas"),ctx=canvas.getContext("2d");let raf=0,particles=[],last=0;
   const resize=()=>{const r=el.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr));canvas.style.width=r.width+"px";canvas.style.height=r.height+"px";ctx.setTransform(dpr,0,0,dpr,0,0)};
@@ -37,7 +38,7 @@ function showOwnerRevealCelebration(){
   const draw=now=>{raf=requestAnimationFrame(draw);if(el.hidden){cancelAnimationFrame(raf);return}if(now-last>650){last=now;burst(canvas.clientWidth*(.18+Math.random()*.64),canvas.clientHeight*(.12+Math.random()*.42))}ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);particles=particles.filter(p=>p.life>0);for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.025;p.life-=.012;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle="#f4cf91";ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1};
   new ResizeObserver(resize).observe(el);resize();raf=requestAnimationFrame(draw);
  }
- el.hidden=false;document.body.classList.add("new-year-reveal");
+ el.hidden=false;document.body.classList.add("new-year-reveal");el.querySelector("button")?.focus();
 }
 \nfunction renderMailboxScene(total){
  const host=$("ownerMailScene"),ground=$("ownerMailGround"),caption=$("ownerMailSceneCaption"),countLabel=$("ownerMailCount");
