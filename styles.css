@@ -407,3 +407,26 @@ body[data-page="create"] .site-header{opacity:.45}
 .owner-share-actions p{width:100%;margin:0 0 3px;text-align:center;color:#f4cf91;font:italic 17px var(--serif)}
 .owner-share-actions .button{font-size:12px}
 @media(max-width:600px){.owner-share-actions{gap:8px}.owner-share-actions .button{flex:1;min-width:145px;padding:12px 10px}}
+
+
+/* Individual 3D envelope interactions and New Year reveal */
+.owner-mail-ground .falling-mail{display:none!important}
+.owner-three-scene canvas{cursor:grab}
+.owner-mail-scene.is-dragging .owner-three-scene canvas{cursor:grabbing}
+.individual-letter-reader,.owner-reveal-celebration{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:22px;background:rgba(5,12,23,.82);backdrop-filter:blur(12px)}
+.individual-letter-reader[hidden],.owner-reveal-celebration[hidden]{display:none!important}
+.individual-letter-card,.owner-reveal-celebration-card{position:relative;width:min(520px,100%);max-height:min(82vh,760px);overflow:auto;padding:34px 30px;border:1px solid #e9c78b66;border-radius:22px;background:linear-gradient(145deg,#fff4df,#ead8b9);color:#382b27;box-shadow:0 24px 90px #0008;text-align:center}
+.individual-letter-card h2,.owner-reveal-celebration-card h2{margin:10px 0 18px;font:clamp(27px,6vw,40px) var(--serif);color:#6b3035}
+.individual-letter-body{white-space:pre-wrap;text-align:left;font:18px/1.8 var(--serif);color:#3e3530}
+.individual-letter-index{font-size:10px;font-weight:800;letter-spacing:2px;color:#9c7545}
+.individual-letter-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:#6b3035;font-size:30px;cursor:pointer}
+.individual-letter-nav{display:flex;justify-content:space-between;gap:12px;margin-top:24px}
+.individual-letter-nav button{min-width:0}
+.owner-reveal-celebration{z-index:1300;background:radial-gradient(ellipse at center,#29496bdc,#07111eeF)}
+.owner-reveal-celebration-card{background:linear-gradient(145deg,#fff3d8,#e9d1a6);animation:owner-reveal-pop .55s cubic-bezier(.2,.8,.2,1) both}
+.owner-reveal-confetti{font-size:34px;letter-spacing:10px;color:#b88642;animation:owner-reveal-glow 1.5s ease-in-out infinite alternate}
+.owner-reveal-celebration-card>p:not(.eyebrow){line-height:1.7;color:#66554a}
+@keyframes owner-reveal-pop{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes owner-reveal-glow{from{opacity:.55;transform:scale(.95)}to{opacity:1;transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.owner-reveal-celebration-card,.owner-reveal-confetti{animation:none}}
+@media(max-width:520px){.individual-letter-card,.owner-reveal-celebration-card{padding:28px 20px}.individual-letter-nav{flex-direction:column}.individual-letter-nav button{width:100%}}
