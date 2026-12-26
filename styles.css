@@ -271,3 +271,11 @@ body[data-page="create"] .site-header{opacity:.45}
 .revealed-message.letter-emerald{background:linear-gradient(135deg,#174b42,#327565);color:#eff8df;border-color:#78a994}
 .revealed-message.letter-classic p,.revealed-message.letter-rose p,.revealed-message.letter-midnight p,.revealed-message.letter-emerald p{color:inherit}
 @media(max-width:520px){.letter-style-options{gap:8px}.style-swatch{min-height:72px;padding:10px}}
+
+
+.message-success{text-align:center;padding:26px 12px 18px;animation:letterArrive .45s ease both}
+.message-success[hidden]{display:none}
+.success-mark{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;margin:0 auto 16px;background:#f4cf91;color:#17263e;font-size:28px;box-shadow:0 8px 28px #0002}
+.message-success h2{font:600 clamp(27px,5vw,38px) var(--serif);margin:8px 0 10px;color:var(--cream)}
+.message-success>p:not(.eyebrow){color:var(--muted);line-height:1.7;max-width:420px;margin:0 auto 22px}
+@keyframes letterArrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
