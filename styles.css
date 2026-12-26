@@ -232,3 +232,21 @@ body[data-page="create"] .site-header{opacity:.45}
 .share-result .button-whatsapp{width:100%;margin:2px 0 10px}
 .share-result .owner-access-warning{display:block;margin-top:8px;color:#c4cfdf;font-size:11px;line-height:1.5}
 #shareResult[hidden]{display:none!important}
+
+/* Owner reading tools and reveal moment */
+.owner-revealed-messages{max-width:520px;margin:18px auto;text-align:left}
+.owner-revealed-messages h2{font:26px var(--serif);color:#fff0d6;text-align:center;margin:8px 0}
+.owner-read-summary{text-align:center;color:#c4cfdf;font-size:11px}
+.owner-message{animation:message-unseal .55s cubic-bezier(.2,.75,.25,1) both}
+.owner-message.is-read{opacity:.72}
+.message-owner-actions{display:flex;justify-content:flex-end;margin-top:12px}
+.message-owner-actions .button{font-size:11px;padding:8px 12px}
+.owner-security-actions{max-width:520px;margin:14px auto;text-align:left}
+.owner-security-actions>button{width:100%}
+.owner-security-actions label{display:block;color:var(--gold);font-size:10px;letter-spacing:1.5px;margin:12px 0 6px}
+.owner-security-actions small{color:#c4cfdf;font-size:11px;line-height:1.5}
+.owner-revealed-messages[hidden],#rotateOwnerResult[hidden]{display:none!important}
+@keyframes message-unseal{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+#revealedMessages{transform-origin:top center}
+#revealedMessages.reveal-opening{animation:message-unseal .75s cubic-bezier(.2,.75,.25,1) both}
+@media(prefers-reduced-motion:reduce){.owner-message,#revealedMessages.reveal-opening{animation:none}}
