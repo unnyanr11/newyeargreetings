@@ -16,6 +16,13 @@
     <button class="owner-close" id="closeOwner" aria-label="Close mailbox dashboard" title="Close mailbox">×</button>
     <p class="arrival-label">YOUR MAILBOX</p>
     <h1 id="ownerGreeting">Your mailbox</h1>
+    <section class="owner-mail-scene" id="ownerMailScene" aria-live="polite" aria-label="Your mailbox and received letters">
+      <div class="owner-night-sky"><i>✦</i><i>✧</i><i>✦</i><i>·</i><i>✧</i></div>
+      <div class="owner-mailbox-art" aria-hidden="true"><div class="owner-mailbox-flag"></div><div class="owner-mailbox-roof"></div><div class="owner-mailbox-body"><span class="owner-mailbox-slot"></span><b>2027</b></div><div class="owner-mailbox-post"></div></div>
+      <div class="owner-mail-ground" id="ownerMailGround" aria-hidden="true"></div>
+      <p class="owner-mail-scene-caption" id="ownerMailSceneCaption">Your mailbox is waiting for its first letter.</p>
+      <p class="owner-mail-count" id="ownerMailCount" hidden></p>
+    </section>
     <div class="owner-stats-row"><div class="owner-stat"><strong id="ownerUnreadTotal">—</strong><span>Unread wishes</span></div><div class="owner-stat"><strong id="ownerLatestStatus">Sealed</strong><span>Latest activity</span></div></div><div class="owner-count-card">
       <strong id="ownerMessageTotal">0</strong>
       <span id="ownerMessageLabel">messages received</span>
