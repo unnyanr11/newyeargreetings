@@ -117,10 +117,10 @@ async function initMailbox3D(){
   const scene=new THREE.Scene();scene.background=null;
   const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,2.7,8.6);camera.lookAt(0,1.75,0);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.45));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute("aria-hidden","true");threeHost.replaceChildren(renderer.domElement);
   const hemi=new THREE.HemisphereLight(0xdceaff,0x59432f,2.0);scene.add(hemi);
-  const key=new THREE.DirectionalLight(0xffdfb0,3.2);key.position.set(-3,7,5);scene.add(key);
+  const key=new THREE.DirectionalLight(0xffdfb0,3.2);key.position.set(-3,7,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-6;key.shadow.camera.right=6;key.shadow.camera.top=7;key.shadow.camera.bottom=-2;key.shadow.bias=-.0004;scene.add(key);
   const rim=new THREE.DirectionalLight(0x8fb9ff,1.8);rim.position.set(4,3,-4);scene.add(rim);
   const wood=new THREE.MeshStandardMaterial({color:0x96633f,roughness:.78});
   const red=new THREE.MeshStandardMaterial({color:0xc94e50,roughness:.38,metalness:.12});
@@ -128,8 +128,8 @@ async function initMailbox3D(){
   const dark=new THREE.MeshStandardMaterial({color:0x43232c,roughness:.5});
   const gold=new THREE.MeshStandardMaterial({color:0xe8b65f,roughness:.45,metalness:.2});
   const snow=new THREE.MeshStandardMaterial({color:0xe5edf0,roughness:.92});
-  const post=new THREE.Mesh(new RoundedBoxGeometry(.2,2.55,.2,4,.045),wood);post.position.set(0,1.28,0);scene.add(post);
-  const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,1.28,1.12,8,.22),red);body.position.set(0,3.05,0);scene.add(body);
+  const post=new THREE.Mesh(new RoundedBoxGeometry(.2,2.55,.2,4,.045),wood);post.position.set(0,1.28,0);post.castShadow=true;post.receiveShadow=true;scene.add(post);
+  const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,1.28,1.12,8,.22),red);body.position.set(0,3.05,0);body.castShadow=true;body.receiveShadow=true;scene.add(body);
   const roof=new THREE.Mesh(new RoundedBoxGeometry(2.18,.32,1.2,8,.15),roofMat);roof.position.set(0,3.77,0);scene.add(roof);
   const slot=new THREE.Mesh(new RoundedBoxGeometry(.86,.12,.035,6,.055),dark);slot.position.set(0,3.34,.574);scene.add(slot);
   const flagStem=new THREE.Mesh(new RoundedBoxGeometry(.09,.72,.09,4,.035),gold);flagStem.position.set(1.08,3.48,.05);scene.add(flagStem);
@@ -148,7 +148,7 @@ async function initMailbox3D(){
   const lanternMat=new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa83d,emissiveIntensity:1.8});
   for(const x of [-2.05,2.05]){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.12,12,12),lanternMat);lamp.position.set(x,.42,.55);scene.add(lamp);const glow=new THREE.PointLight(0xffc477,5,2.8);glow.position.copy(lamp.position);scene.add(glow)}
   const snowBase=new THREE.Mesh(new THREE.CylinderGeometry(3.25,3.25,.18,72),snow);snowBase.position.y=-.08;scene.add(snowBase);
-  const snowMound=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),snow);snowMound.scale.set(3.15,.22,1.75);snowMound.position.set(0,.02,0);scene.add(snowMound);
+  const snowMound=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),snow);snowMound.scale.set(3.15,.22,1.75);snowMound.position.set(0,.02,0);snowMound.receiveShadow=true;scene.add(snowMound);
   const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
   const group=new THREE.Group();group.add(body,roof,slot,flagStem,flag,label);scene.add(group);
   const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
@@ -164,26 +164,44 @@ async function initMailbox3D(){
 
   threeHost.addEventListener("pointerdown",pointerDown);threeHost.addEventListener("pointermove",pointerMove);threeHost.addEventListener("pointerup",pointerEnd);threeHost.addEventListener("pointercancel",pointerEnd);
 
-  const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;const now=performance.now();for(const g of envelopeMeshes){const u=Math.max(0,Math.min(1,(now-g.userData.started)/1800));const ease=1-Math.pow(1-u,3);g.position.y=4.1+(g.userData.letterIndex%4)*.18+(g.userData.landY-(4.1+(g.userData.letterIndex%4)*.18))*ease+Math.sin(now*.004+g.userData.letterIndex)*.035*(1-u);g.position.x=g.userData.landX+Math.sin(now*.002+g.userData.letterIndex)*.09*(1-u);g.rotation.z+=(Math.sin(now*.003+g.userData.letterIndex)*.025-g.rotation.z)*.02;}const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;renderer.render(scene,camera)};animate();
+  let previousFrame=performance.now();const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;const now=performance.now(),dt=Math.min(.04,(now-previousFrame)/1000);previousFrame=now;for(const g of envelopeMeshes){const d=g.userData;if(!d.landed){d.velocityY-=9.2*dt;g.position.y+=d.velocityY*dt;g.position.x+=d.velocityX*dt;g.rotation.z+=d.angularVelocity*dt;d.velocityX*=Math.pow(.985,dt*60);d.angularVelocity*=Math.pow(.985,dt*60);if(g.position.y<=d.landY){g.position.y=d.landY;if(Math.abs(d.velocityY)>.48&&d.bounces<3){d.velocityY=Math.abs(d.velocityY)*.34;d.angularVelocity*=.42;d.bounces++}else{d.velocityY=0;d.landed=true;d.angularVelocity*=.12}}}else{g.position.y=d.landY+Math.sin(now*.0015+d.letterIndex)*.008;g.rotation.z+=(Math.sin(d.letterIndex*1.7)*.045-g.rotation.z)*.008}}const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;renderer.render(scene,camera)};animate();
   const envelopeGroup=new THREE.Group();scene.add(envelopeGroup);
   const envelopePaper=new THREE.MeshStandardMaterial({color:0xf5e5c9,roughness:.82});
   const envelopeFlap=new THREE.MeshStandardMaterial({color:0xd8b98e,roughness:.8});
   const sealMat=new THREE.MeshStandardMaterial({color:0xb84e50,roughness:.42,metalness:.08});
-  const envelopeMeshes=[];const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let letterPick=null;
-  const setLetters=n=>{
+  const envelopeMeshes=[];const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+  const pageSize=24;let totalLetters=0,letterPage=0,letterPageControl=null;
+  const setLetters=(n,page=0)=>{
+   totalLetters=Math.max(0,Math.floor(Number(n)||0));
+   letterPage=Math.max(0,Math.min(Math.floor(page),Math.max(0,Math.ceil(totalLetters/pageSize)-1)));
    envelopeGroup.clear();envelopeMeshes.length=0;
-   const count=Math.min(24,Math.max(0,n));
-   for(let i=0;i<count;i++){
-    const g=new THREE.Group();
-    const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075,4,.025),envelopePaper);g.add(body);
+   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first);
+   for(let local=0;local<count;local++){
+    const index=first+local,g=new THREE.Group();
+    const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075,5,.025),envelopePaper);body.castShadow=true;body.receiveShadow=true;g.add(body);
     const flap=new THREE.Mesh(new THREE.ConeGeometry(.34,.25,3),envelopeFlap);flap.rotation.z=Math.PI;flap.rotation.x=Math.PI/2;flap.position.set(0,.03,.055);g.add(flap);
     const seal=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),sealMat);seal.position.set(0,-.015,.105);g.add(seal);
-    const col=i%6,row=Math.floor(i/6),x=(col-2.5)*.72,z=1.0+row*.58;
-    g.position.set(x,4.1+(i%4)*.18,z);g.rotation.set((i%3)*.08,(i%5)*.12,((i%7)-3)*.08);
-    g.userData={letterIndex:i,landY:.19+row*.012,started:performance.now()+i*95,landX:x};
+    const col=local%6,row=Math.floor(local/6),x=(col-2.5)*.72,z=.65+row*.48;
+    g.position.set(x,5.05+(local%4)*.12,z);
+    g.rotation.set((local%3)*.08,(local%5)*.12,((local%7)-3)*.08);
+    g.userData={letterIndex:index,velocityY:0,velocityX:(Math.random()-.5)*.34,angularVelocity:(Math.random()-.5)*1.6,landed:false,bounces:0,landY:.245,landX:x};
     envelopeGroup.add(g);envelopeMeshes.push(g);
    }
+   if(letterPageControl){letterPageControl.querySelector(".envelope-page-label").textContent=totalLetters?("Envelopes "+(first+1)+"–"+(first+count)+" of "+totalLetters):"No letters yet";letterPageControl.querySelector(".envelope-page-prev").disabled=letterPage===0;letterPageControl.querySelector(".envelope-page-next").disabled=letterPage>=Math.ceil(totalLetters/pageSize)-1;letterPageControl.hidden=totalLetters<=pageSize;}
   };
+  const pickEnvelope=e=>{
+   if(!ownerReleased||!envelopeMeshes.length)return;
+   const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+   raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(envelopeMeshes,true)[0];
+   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx))openFallingLetter(idx)}
+  };
+  renderer.domElement.addEventListener("click",pickEnvelope);
+  const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+  letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";letterPageControl.innerHTML='<button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button>';mailboxView.insertAdjacentElement("afterend",letterPageControl);
+  letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1));
+  letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1));
+  mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reset:()=>{yaw=0;pitch=0;distance=8.6;camera.position.set(0,2.7,distance);camera.lookAt(0,1.75,0)}};
+  setLetters(Number($("ownerMessageTotal")?.textContent||0));
   const pickEnvelope=e=>{
    if(!ownerReleased||!envelopeMeshes.length)return;
    const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
