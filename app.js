@@ -1,8 +1,10 @@
-// Configure the developer's public social profiles here. These are the developer's links only.
+// Midnight Mail frontend. Card content is sent only to the backend, never put in the share URL.
+const API_BASE = "/api";
+const RELEASE_AT = "2027-01-01T00:00:00+05:30"; // 1 January 2027, midnight India Standard Time.
 const DEVELOPER_SOCIALS = {
-  instagram: "", // e.g. https://www.instagram.com/username/
-  facebook: "",  // e.g. https://www.facebook.com/username/
-  whatsapp: ""   // e.g. https://wa.me/91XXXXXXXXXX
+  instagram: "",
+  facebook: "",
+  whatsapp: ""
 };
 
 const $ = (id) => document.getElementById(id);
@@ -16,13 +18,15 @@ const defaults = {
 };
 let toastTimer;
 let developerPopupShown = false;
+let countdownTimer = null;
+let currentCardId = null;
 
 function notify(message) {
   const toast = $("toast");
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
 }
 function safeText(value, fallback, max) {
   return String(value || "").trim().slice(0, max) || fallback;
@@ -37,7 +41,6 @@ function openCreator(theme) {
   }
   $("shareResult").hidden = true;
   $("formError").textContent = "";
-  $("makeYourOwn")?.focus();
   updatePreview();
   dialog.showModal();
 }
@@ -52,52 +55,109 @@ function updatePreview() {
   $("greetingPreview").className = "greeting-preview theme-preview-" + selectedTheme();
   $("characterCount").textContent = $("message").value.length + " / 420";
 }
-function createShareUrl() {
-  const params = new URLSearchParams({
-    card: "1",
-    to: safeText($("recipient").value, defaults.recipient, 48),
-    from: safeText($("sender").value, defaults.sender, 48),
-    message: safeText($("message").value, defaults.message, 420),
-    theme: selectedTheme()
-  });
-  return new URL("?" + params.toString(), window.location.href).toString();
+function shareUrlFor(id) {
+  // Only the opaque server-generated ID is placed in the URL.
+  return new URL("?card=" + encodeURIComponent(id), window.location.origin + window.location.pathname).toString();
 }
-function validCardParams(params) {
-  return params.get("card") === "1" &&
-    themeNames.includes(params.get("theme") || "midnight") &&
-    (params.get("message") || "").length <= 420 &&
-    (params.get("to") || "").length <= 48 &&
-    (params.get("from") || "").length <= 48;
-}
-function renderReceivedCard(params) {
-  const theme = themeNames.includes(params.get("theme")) ? params.get("theme") : "midnight";
-  $("openedCard").className = "opened-card theme-preview-" + theme;
-  $("receivedTo").textContent = "For " + safeText(params.get("to"), defaults.recipient, 48);
-  $("receivedFrom").textContent = "With love, " + safeText(params.get("from"), defaults.sender, 48);
-  $("receivedMessage").textContent = safeText(params.get("message"), defaults.message, 420);
-  $("openedCard").hidden = false;
-}
-function showRecipientExperience(params) {
+function setRecipientMode() {
   document.body.classList.add("recipient-mode");
   $("recipientScreen").hidden = false;
   document.querySelector(".site-header").hidden = true;
   document.querySelector("main").hidden = true;
   document.querySelector(".site-footer").hidden = true;
-  $("openLetter").addEventListener("click", () => {
-    $("openLetter").disabled = true;
+}
+function showLockedState(releaseAt) {
+  const release = releaseAt || RELEASE_AT;
+  $("arrivalTitle").textContent = "Your New Year letter is waiting.";
+  $("arrivalCopy").textContent = "This message is sealed until midnight on 1 January 2027 (India time). Come back then to open it.";
+  $("openLetter").disabled = true;
+  $("openLetter").classList.add("sealed");
+  $("tapHint").textContent = "Sealed until 1 January 2027 · 00:00 IST";
+  $("openedCard").hidden = true;
+  $("makeYourOwn").hidden = true;
+  startCountdown(release);
+}
+function startCountdown(releaseAt) {
+  clearInterval(countdownTimer);
+  const update = () => {
+    const remaining = new Date(releaseAt).getTime() - Date.now();
+    if (remaining <= 0) {
+      clearInterval(countdownTimer);
+      $("tapHint").textContent = "Midnight has arrived. Your letter is ready to open.";
+      $("arrivalCopy").textContent = "Your New Year message has been released. Open your envelope!";
+      $("openLetter").disabled = false;
+      $("openLetter").classList.remove("sealed");
+      return;
+    }
+    const total = Math.floor(remaining / 1000);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    $("tapHint").textContent = "Your letter opens in " + days + "d " + hours + "h " + minutes + "m " + seconds + "s · IST";
+  };
+  update();
+  countdownTimer = setInterval(update, 1000);
+}
+function renderReceivedCard(card) {
+  const theme = themeNames.includes(card.theme) ? card.theme : "midnight";
+  $("openedCard").className = "opened-card theme-preview-" + theme;
+  $("receivedTo").textContent = "For " + safeText(card.recipient, defaults.recipient, 48);
+  $("receivedFrom").textContent = "With love, " + safeText(card.sender, defaults.sender, 48);
+  $("receivedMessage").textContent = safeText(card.message, defaults.message, 420);
+  $("openedCard").hidden = false;
+}
+async function fetchCard(id) {
+  const response = await fetch(API_BASE + "/cards/" + encodeURIComponent(id), {
+    method: "GET",
+    headers: { "Accept": "application/json" },
+    cache: "no-store"
+  });
+  if (response.status === 423) {
+    let data = {};
+    try { data = await response.json(); } catch {}
+    showLockedState(data.releaseAt || RELEASE_AT);
+    return null;
+  }
+  if (response.status === 404) throw new Error("We couldn't find this letter. Check the link and try again.");
+  if (!response.ok) throw new Error("The letter service is unavailable right now. Please try again later.");
+  const data = await response.json();
+  if (!data || data.released !== true || !data.card) {
+    showLockedState(data?.releaseAt || RELEASE_AT);
+    return null;
+  }
+  return data.card;
+}
+async function openRecipientLetter() {
+  if (!currentCardId || $("openLetter").disabled) return;
+  $("openLetter").disabled = true;
+  $("tapHint").textContent = "Checking whether your letter has been released…";
+  try {
+    const card = await fetchCard(currentCardId);
+    if (!card) return;
     $("openLetter").classList.add("opened");
-    $("tapHint").textContent = "Your New Year message is here";
-    renderReceivedCard(params);
+    $("tapHint").textContent = "Your New Year message is here.";
+    renderReceivedCard(card);
     $("arrivalTitle").textContent = "A New Year wish, just for you.";
     $("arrivalCopy").textContent = "A little message from someone who thought of you.";
     $("makeYourOwn").hidden = false;
-    $("makeYourOwn").focus({preventScroll:true});
     if (!sessionStorage.getItem("midnightMailDeveloperPromptShown")) {
       setTimeout(showDeveloperDialog, 1700);
       sessionStorage.setItem("midnightMailDeveloperPromptShown", "1");
     }
-  }, {once:true});
+  } catch (error) {
+    $("openLetter").disabled = false;
+    $("tapHint").textContent = error.message;
+  }
+}
+async function showRecipientExperience(id) {
+  currentCardId = id;
+  setRecipientMode();
+  $("arrivalTitle").textContent = "A letter has arrived for you.";
+  $("arrivalCopy").textContent = "Your New Year greeting is safely sealed. It will be revealed at midnight on 1 January.";
+  $("openLetter").addEventListener("click", openRecipientLetter);
   $("makeYourOwn").addEventListener("click", () => {
+    clearInterval(countdownTimer);
     $("recipientScreen").hidden = true;
     document.body.classList.remove("recipient-mode");
     document.querySelector(".site-header").hidden = false;
@@ -106,33 +166,40 @@ function showRecipientExperience(params) {
     history.replaceState({}, "", window.location.pathname);
     openCreator();
   });
+  // Ask the server for state. It must withhold card fields until release.
+  try {
+    const card = await fetchCard(id);
+    if (card) {
+      $("arrivalCopy").textContent = "Your letter is ready. Tap the envelope when you're ready to open it.";
+      $("openLetter").disabled = false;
+      $("tapHint").textContent = "Tap the envelope to open your letter.";
+      $("openLetter").dataset.released = "true";
+    }
+  } catch (error) {
+    $("arrivalCopy").textContent = error.message;
+    $("tapHint").textContent = "Please try refreshing this page.";
+  }
 }
 function configureDeveloperLinks() {
   const container = $("developerLinks");
   container.replaceChildren();
-  const entries = [
-    ["instagram", "Instagram", "◎"],
-    ["facebook", "Facebook", "f"],
-    ["whatsapp", "WhatsApp", "☏"]
-  ];
+  const entries = [["instagram", "Instagram", "◎"], ["facebook", "Facebook", "f"], ["whatsapp", "WhatsApp", "☏"]];
   for (const [key, label, icon] of entries) {
     const url = DEVELOPER_SOCIALS[key];
     if (!url) continue;
     try {
       const parsed = new URL(url);
-      const allowed = key === "whatsapp" ? ["https:"] : ["https:"];
-      if (!allowed.includes(parsed.protocol)) continue;
+      if (parsed.protocol !== "https:") continue;
       const link = document.createElement("a");
       link.href = parsed.href;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = icon + "  Connect on " + label;
       container.append(link);
-    } catch { /* Ignore invalid profile URLs until configured correctly. */ }
+    } catch {}
   }
   if (!container.children.length) {
     const note = document.createElement("p");
-    note.className = "socials-empty";
     note.textContent = "The developer's social links will appear here soon.";
     container.append(note);
   }
@@ -153,13 +220,34 @@ async function copyShareLink() {
   const input = $("shareUrl");
   try {
     await navigator.clipboard.writeText(input.value);
-    notify("Card link copied!");
+    notify("Private card link copied!");
   } catch {
     input.focus();
     input.select();
-    const copied = document.execCommand("copy");
-    notify(copied ? "Card link copied!" : "Select and copy your card link.");
+    notify(document.execCommand("copy") ? "Card link copied!" : "Select and copy your card link.");
   }
+}
+async function createCardOnServer() {
+  const payload = {
+    recipient: safeText($("recipient").value, defaults.recipient, 48),
+    sender: safeText($("sender").value, defaults.sender, 48),
+    message: safeText($("message").value, defaults.message, 420),
+    theme: selectedTheme(),
+    releaseAt: RELEASE_AT
+  };
+  const response = await fetch(API_BASE + "/cards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    if (response.status === 404) throw new Error("Card saving is not connected yet. The backend API needs to be deployed first.");
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || "We couldn't save your card. Please try again.");
+  }
+  const data = await response.json();
+  if (!data.id || typeof data.id !== "string") throw new Error("The card service returned an invalid card link.");
+  return data.id;
 }
 
 document.querySelectorAll("[data-open-creator]").forEach(button => button.addEventListener("click", () => openCreator()));
@@ -169,19 +257,30 @@ $("cancelCreator").addEventListener("click", closeCreator);
 dialog.addEventListener("click", event => { if (event.target === dialog) closeCreator(); });
 ["recipient", "sender", "message"].forEach(id => $(id).addEventListener("input", updatePreview));
 form.querySelectorAll('input[name="theme"]').forEach(input => input.addEventListener("change", updatePreview));
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault();
   $("formError").textContent = "";
   const message = $("message").value.trim();
-  if (message.length > 420) {
-    $("formError").textContent = "Please keep your message under 420 characters.";
+  if (!message || message.length > 420) {
+    $("formError").textContent = "Please enter a message of up to 420 characters.";
     return;
   }
-  const url = createShareUrl();
-  $("shareUrl").value = url;
-  $("whatsappShare").href = buildWhatsAppUrl(url);
-  $("shareResult").hidden = false;
-  $("shareResult").scrollIntoView({behavior:"smooth", block:"nearest"});
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  submit.textContent = "Saving your sealed letter…";
+  try {
+    const id = await createCardOnServer();
+    const url = shareUrlFor(id);
+    $("shareUrl").value = url;
+    $("whatsappShare").href = buildWhatsAppUrl(url);
+    $("shareResult").hidden = false;
+    $("shareResult").scrollIntoView({behavior:"smooth", block:"nearest"});
+  } catch (error) {
+    $("formError").textContent = error.message;
+  } finally {
+    submit.disabled = false;
+    submit.innerHTML = 'Create my card <span aria-hidden="true">→</span>';
+  }
 });
 $("copyLink").addEventListener("click", copyShareLink);
 $("editCard").addEventListener("click", () => {
@@ -196,9 +295,12 @@ $("developerDialog").addEventListener("click", event => {
 });
 
 const incomingParams = new URLSearchParams(window.location.search);
-if (validCardParams(incomingParams)) {
-  showRecipientExperience(incomingParams);
-} else if (incomingParams.has("card")) {
-  notify("This greeting link doesn't look valid. You can create a new card instead.");
+const incomingId = incomingParams.get("card");
+if (incomingId) {
+  if (/^[A-Za-z0-9_-]{12,100}$/.test(incomingId)) {
+    showRecipientExperience(incomingId);
+  } else {
+    notify("This greeting link doesn't look valid. You can create a new card instead.");
+  }
 }
 updatePreview();
