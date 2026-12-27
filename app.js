@@ -12,54 +12,132 @@ function urlFor(id){return location.origin+"/mailbox/"+encodeURIComponent(id)}
 function ownerUrl(token){return location.origin+"/my-mailbox/"+encodeURIComponent(token)}
 
 function publicMailboxShareText(link){
- return "💌 I’ve opened my Midnight Mailbox for 2027!\n\nLeave me a personal New Year wish here:\n"+link+"\n\nYour message will stay sealed until the New Year reveal. ✨";
+ return "Leave me a New Year wish: "+String(link||"").trim();
 }
-function drawStoryText(ctx,text,x,y,maxWidth,lineHeight,maxLines=9){
- const words=String(text||"").split(/\s+/);let line="",lines=[];
- for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word;if(lines.length>=maxLines)break}else line=next}
+function mmRoundRect(ctx,x,y,w,h,r){
+ const radius=Math.min(r,w/2,h/2);
+ ctx.beginPath();ctx.moveTo(x+radius,y);ctx.arcTo(x+w,y,x+w,y+h,radius);ctx.arcTo(x+w,y+h,x,y+h,radius);ctx.arcTo(x,y+h,x,y,radius);ctx.arcTo(x,y,x+w,y,radius);ctx.closePath();
+}
+function mmWrapText(ctx,value,maxWidth,maxLines){
+ const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
+ for(const word of words){
+  const next=line?line+" "+word:word;
+  if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=word;if(lines.length>=maxLines)break}else line=next;
+ }
  if(line&&lines.length<maxLines)lines.push(line);
- if(words.length&&lines.length===maxLines)lines[lines.length-1]=lines[lines.length-1].replace(/[.,;:]?$/,"…");
- lines.forEach((value,index)=>ctx.fillText(value,x,y+index*lineHeight));
- return y+lines.length*lineHeight;
+ if(words.length&&lines.length===maxLines){
+  const joined=lines.join(" ");if(joined.length<String(value||"").trim().length)lines[lines.length-1]=lines[lines.length-1].replace(/[.,;:]?$/,"…");
+ }
+ return lines;
 }
-function escSvg(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))}
-function letterLines(v,max=43,limit=15){const words=String(v||"").trim().split(/\s+/),out=[];let line="";for(const word of words){const next=line?line+" "+word:word;if(next.length>max&&line){out.push(line);line=word;if(out.length>=limit)break}else line=next}if(line&&out.length<limit)out.push(line);if(words.join(" ")!==out.join(" "))out[out.length-1]=(out[out.length-1]||"").replace(/[.…]*$/,"")+"…";return out}
+function mmDrawSpark(ctx,x,y,size,color,alpha=1){
+ ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-size);ctx.quadraticCurveTo(x+size*.18,y-size*.18,x+size,y);ctx.quadraticCurveTo(x+size*.18,y+size*.18,x,y+size);ctx.quadraticCurveTo(x-size*.18,y+size*.18,x-size,y);ctx.quadraticCurveTo(x-size*.18,y-size*.18,x,y-size);ctx.fill();ctx.restore();
+}
+function mmDrawEnvelope(ctx,cx,cy,scale,gold,ink,paper){
+ const w=170*scale,h=112*scale,x=cx-w/2,y=cy-h/2;
+ ctx.save();ctx.shadowColor="rgba(0,0,0,.24)";ctx.shadowBlur=22*scale;ctx.shadowOffsetY=9*scale;
+ const gradient=ctx.createLinearGradient(x,y,x+w,y+h);gradient.addColorStop(0,"#fffaf0");gradient.addColorStop(1,paper);
+ ctx.fillStyle=gradient;mmRoundRect(ctx,x,y,w,h,12*scale);ctx.fill();ctx.shadowColor="transparent";
+ ctx.strokeStyle=gold;ctx.lineWidth=3*scale;mmRoundRect(ctx,x,y,w,h,12*scale);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x+3*scale,y+5*scale);ctx.lineTo(cx,y+h*.62);ctx.lineTo(x+w-3*scale,y+5*scale);ctx.moveTo(x+3*scale,y+h-5*scale);ctx.lineTo(cx,y+h*.57);ctx.lineTo(x+w-3*scale,y+h-5*scale);ctx.stroke();
+ ctx.fillStyle=gold;ctx.beginPath();ctx.arc(cx,y+h*.57,18*scale,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=ink;ctx.font="bold "+(19*scale)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("✦",cx,y+h*.57+1*scale);
+ ctx.restore();
+}
+function mailboxInvitationOptions(link,format="portrait",filename="midnight-mail-invitation.png"){
+ return {kind:"invite",eyebrow:"A LITTLE NOTE FOR 2027",title:"Leave me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Send me a personal wish and make the year a little brighter.",footer:"A PERSONAL WISH. A FRESH NEW YEAR.",letterStyle:"classic",link,format,filename,shareText:format==="square"?publicMailboxShareText(link):"",shareTarget:format==="square"?"whatsapp":"instagram"};
+}
 async function makeStoryFile(o){
- const square=o.format==="square",width=1080,height=square?1080:1920;
+ const square=o.format==="square"||o.layout==="square",width=1080,height=square?1080:1920;
  const palette=["classic","rose","midnight","emerald","lavender","sunset"].includes(o.letterStyle)?o.letterStyle:"classic";
- const palettes={classic:["#f5f0e7","#fff0d5","#e2c99f","#513b2b","#173653"],rose:["#f8edf0","#f4dce2","#dfb7c3","#713b4d","#713b4d"],midnight:["#101d32","#263a58","#657b9d","#fff0d2","#f0cf91"],emerald:["#102e2a","#1e5549","#78a994","#eff8df","#d7e8bd"],lavender:["#f7f3ff","#eee7ff","#cfc0ef","#4d3d70","#4d3d70"],sunset:["#fff5ed","#ffe2c5","#f1ad91","#713e32","#713e32"]};
+ const palettes={
+  classic:["#0b1c32","#203a58","#d9b873","#fff7e8","#26374b","#9d8156"],
+  rose:["#301d2a","#654052","#e1aebb","#fff2f3","#593847","#a97885"],
+  midnight:["#081528","#1e3453","#e6c27d","#f7f0df","#203654","#879ab7"],
+  emerald:["#102b27","#245447","#d2b980","#f2f7e9","#29483e","#829c7b"],
+  lavender:["#251d3b","#4a3b68","#d2bde9","#f8f3ff","#45365e","#9583b4"],
+  sunset:["#392128","#754b42","#edb58f","#fff3e8","#644139","#b27d68"]
+ };
  const colors=palettes[palette],canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Image export is unavailable.");
- const outer=colors[0],paper=colors[1],border=colors[2],ink=colors[3],heading=colors[4];
- ctx.fillStyle=outer;ctx.fillRect(0,0,width,height);ctx.strokeStyle=heading;ctx.lineWidth=3;ctx.strokeRect(40,40,width-80,height-80);
- ctx.strokeStyle=heading;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(54,78);ctx.lineTo(54,54);ctx.lineTo(78,54);ctx.moveTo(width-78,height-54);ctx.lineTo(width-54,height-54);ctx.lineTo(width-54,height-78);ctx.stroke();
- ctx.textAlign="center";ctx.fillStyle=heading;ctx.font="bold "+(square?50:68)+"px Georgia,serif";ctx.fillText("Midnight Mail",540,square?125:235);
- ctx.strokeStyle=heading;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(270,square?165:285);ctx.lineTo(810,square?165:285);ctx.stroke();
- ctx.fillStyle=ink;ctx.font=(square?30:40)+"px Georgia,serif";ctx.fillText("A New Year Message for You",540,square?215:355);
- const px=square?82:90,py=square?270:450,pw=width-px*2,ph=square?570:1190;
- ctx.fillStyle=paper;ctx.strokeStyle=border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(px,py,pw,ph,18);ctx.fill();ctx.stroke();
- ctx.textAlign="left";ctx.fillStyle=ink;ctx.font="italic "+(square?35:48)+"px Georgia,serif";ctx.fillText("Dear Friend,",px+48,py+(square?82:105));
- const ex=px+pw-(square?145:180),ey=py+35,ew=square?92:120;ctx.strokeStyle=border;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(ex,ey+10);ctx.lineTo(ex+ew,ey);ctx.lineTo(ex+ew+4,ey+68);ctx.lineTo(ex+8,ey+78);ctx.closePath();ctx.moveTo(ex,ey+10);ctx.lineTo(ex+ew/2,ey+48);ctx.lineTo(ex+ew,ey);ctx.moveTo(ex+ew/2,ey+48);ctx.lineTo(ex+8,ey+78);ctx.stroke();
- const lines=letterLines(o.message,square?31:42,square?7:13),fontSize=square?(lines.length>6?29:34):(lines.length>10?34:40),lineHeight=fontSize*1.55,startY=py+(square?125:160);
- ctx.fillStyle=ink;ctx.font=fontSize+"px Georgia,serif";lines.forEach((line,i)=>ctx.fillText(line,px+48,startY+i*lineHeight));
- const signY=Math.min(py+ph-115,startY+lines.length*lineHeight+75);ctx.font=(square?26:34)+"px Georgia,serif";ctx.fillText("With warm wishes,",px+48,signY);
- ctx.fillStyle=heading;ctx.font="bold "+(square?32:42)+"px Georgia,serif";ctx.fillText(String(o.sender||"A friend").slice(0,48),px+48,signY+(square?48:60));
- ctx.textAlign="center";ctx.fillStyle=ink;ctx.font="italic "+(square?22:30)+"px Georgia,serif";ctx.fillText("A message delivered with care",540,height-(square?70:105));
+ const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,colors[0]);bg.addColorStop(1,colors[1]);ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+ const glow=ctx.createRadialGradient(width*.5,height*.45,30,width*.5,height*.45,width*.72);glow.addColorStop(0,"rgba(255,232,184,.12)");glow.addColorStop(1,"rgba(255,232,184,0)");ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
+ for(let i=0;i<64;i++){
+  const sx=35+((Math.sin(i*127.1)*.5+.5)*(width-70)),sy=35+((Math.sin(i*311.7+9)*.5+.5)*(height-70));
+  ctx.fillStyle=colors[2];ctx.globalAlpha=.22+((i%4)*.09);ctx.beginPath();ctx.arc(sx,sy,1.5+(i%3)*.8,0,Math.PI*2);ctx.fill();
+  if(i%9===0)mmDrawSpark(ctx,sx,sy,5+(i%3)*2,colors[2],.55);
+ }
+ ctx.globalAlpha=1;
+ ctx.strokeStyle=colors[2];ctx.lineWidth=3;ctx.strokeRect(34,34,width-68,height-68);ctx.lineWidth=1;ctx.strokeRect(49,49,width-98,height-98);
+ const corner=42;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(65,65+corner);ctx.lineTo(65,65);ctx.lineTo(65+corner,65);ctx.moveTo(width-65-corner,height-65);ctx.lineTo(width-65,height-65);ctx.lineTo(width-65,height-65-corner);ctx.stroke();
+ ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillStyle=colors[2];ctx.font="bold "+(square?25:30)+"px Georgia,serif";ctx.fillText("A LITTLE NOTE FOR THE NEW YEAR",width/2,height*(square?.105:.105));
+ ctx.fillStyle=colors[3];ctx.font="bold "+(square?58:76)+"px Georgia,serif";ctx.fillText("Midnight Mail",width/2,height*(square?.17:.17));
+ ctx.strokeStyle=colors[2];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(width*.30,height*(square?.205:.205));ctx.lineTo(width*.70,height*(square?.205:.205));ctx.stroke();
+ mmDrawSpark(ctx,width/2,height*(square?.205:.205),7,colors[2],1);
+ const cardX=82,cardY=height*(square?.235:.235),cardW=width-164,cardH=height*(square?.605:.605);
+ ctx.save();ctx.shadowColor="rgba(0,0,0,.34)";ctx.shadowBlur=40;ctx.shadowOffsetY=18;
+ const paper=ctx.createLinearGradient(cardX,cardY,cardX+cardW,cardY+cardH);paper.addColorStop(0,"#fffdf6");paper.addColorStop(1,colors[3]);ctx.fillStyle=paper;mmRoundRect(ctx,cardX,cardY,cardW,cardH,24);ctx.fill();ctx.restore();
+ ctx.strokeStyle=colors[2];ctx.lineWidth=2;mmRoundRect(ctx,cardX+12,cardY+12,cardW-24,cardH-24,18);ctx.stroke();
+ const isInvite=o.kind==="invite"||!!(o.title||o.body||o.eyebrow);
+ const badgeY=cardY+(square?76:100),badgeW=square?300:360,badgeH=square?44:54;
+ ctx.fillStyle=colors[2];mmRoundRect(ctx,width/2-badgeW/2,badgeY-badgeH/2,badgeW,badgeH,badgeH/2);ctx.fill();
+ ctx.fillStyle=colors[0];ctx.font="bold "+(square?17:20)+"px Arial,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(isInvite?"NEW YEAR · 2027":"A LETTER FOR YOU",width/2,badgeY+1);
+ if(isInvite){
+  mmDrawEnvelope(ctx,width/2,cardY+(square?190:260),square?.72:1.02,colors[2],colors[0],colors[3]);
+  const title=String(o.title||"Leave me a New Year wish"),titleFont=square?58:78;
+  ctx.fillStyle=colors[0];ctx.font="bold "+titleFont+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="alphabetic";
+  const titleLines=mmWrapText(ctx,title,cardW-115,2),titleTop=cardY+(square?335:460),titleLine=titleFont*(square?1.12:1.1);
+  titleLines.forEach((line,i)=>ctx.fillText(line,width/2,titleTop+i*titleLine));
+  const bodyFont=square?27:38;ctx.font=bodyFont+"px Georgia,serif";ctx.fillStyle=colors[5];ctx.textAlign="center";
+  const bodyLines=mmWrapText(ctx,o.body||"Send me a personal New Year wish.",cardW-150,square?3:4),bodyTop=titleTop+titleLines.length*titleLine+(square?38:58);
+  bodyLines.forEach((line,i)=>ctx.fillText(line,width/2,bodyTop+i*bodyFont*(square?1.48:1.5)));
+  const ctaY=cardY+cardH-(square?74:102),ctaW=square?470:560,ctaH=square?58:72;
+  ctx.fillStyle=colors[0];mmRoundRect(ctx,width/2-ctaW/2,ctaY-ctaH/2,ctaW,ctaH,ctaH/2);ctx.fill();
+  ctx.fillStyle=colors[3];ctx.font="bold "+(square?19:24)+"px Arial,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("OPEN THE LINK TO LEAVE YOUR WISH",width/2,ctaY+1);
+  ctx.fillStyle=colors[2];ctx.font="italic "+(square?22:29)+"px Georgia,serif";ctx.textBaseline="alphabetic";ctx.fillText(o.footer||"A PERSONAL WISH. A FRESH NEW YEAR.",width/2,height*(square?.925:.925));
+ }else{
+  mmDrawEnvelope(ctx,cardX+cardW-130,cardY+(square?105:135),square?.48:.62,colors[2],colors[0],colors[3]);
+  const left=cardX+66,contentWidth=cardW-132;
+  ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.fillStyle=colors[0];ctx.font="italic "+(square?34:48)+"px Georgia,serif";ctx.fillText("Dear Friend,",left,cardY+(square?190:255));
+  const bodyFont=square?30:41;ctx.font=bodyFont+"px Georgia,serif";ctx.fillStyle=colors[5];
+  const lines=mmWrapText(ctx,o.message||"",contentWidth,square?8:13),lineHeight=bodyFont*(square?1.48:1.52),messageY=cardY+(square?255:350);
+  lines.forEach((line,i)=>ctx.fillText(line,left,messageY+i*lineHeight));
+  const signY=Math.min(cardY+cardH-(square?145:195),messageY+lines.length*lineHeight+(square?62:90));
+  ctx.font=(square?25:34)+"px Georgia,serif";ctx.fillText("With warm wishes,",left,signY);
+  ctx.fillStyle=colors[0];ctx.font="bold "+(square?34:44)+"px Georgia,serif";ctx.fillText(String(o.sender||"A friend").slice(0,48),left,signY+(square?47:60));
+  ctx.fillStyle=colors[2];ctx.textAlign="center";ctx.font="italic "+(square?23:30)+"px Georgia,serif";ctx.fillText("A message delivered with care",width/2,height*(square?.925:.925));
+ }
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed.")),"image/png"));
  return new File([blob],o.filename||"midnight-mail.png",{type:"image/png"});
 }
 async function shareStoryImage(o){
  try{
-  const file=await makeStoryFile(o),shareText=o.shareText||"A New Year message from Midnight Mail 💌";
-  if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Midnight Mail · New Year 2027",text:shareText});return}
-  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);
-  if(o.shareText){shareWhatsApp(o.shareText);toast("Image saved. Attach it to the WhatsApp message before sending.")}
-  else toast("Image saved. Upload it to your Instagram Story and add the link sticker.");
+  const file=await makeStoryFile(o);
+  if(navigator.share&&navigator.canShare?.({files:[file]})){
+   const payload={files:[file],title:"Midnight Mail · New Year 2027"};
+   if(o.shareText)payload.text=o.shareText;
+   await navigator.share(payload);return;
+  }
+  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+  if(o.shareTarget==="whatsapp"){shareWhatsApp(publicMailboxShareText(o.link));toast("Image saved. Attach it to WhatsApp before sending.")}
+  else toast("Story image saved. Open Instagram and add it to your Story.");
  }catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not prepare the sharing image.")}
 }
-async function shareLetterWhatsApp(letter){try{const file=await makeStoryFile({message:letter.message,sender:letter.sender_name||"A friend",letterStyle:letter.letter_style,format:"square",filename:"midnight-mail-letter-whatsapp.png"}),text="A New Year wish shared with me through Midnight Mail 💌";if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Midnight Mail · New Year 2027",text});return}const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);shareWhatsApp(text);toast("Letter image saved. Attach it to your WhatsApp message.")}catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not prepare letter image.")}}
+async function shareLetterWhatsApp(letter){
+ try{
+  const file=await makeStoryFile({message:letter.message,sender:letter.sender_name||"A friend",letterStyle:letter.letter_style,format:"square",filename:"midnight-mail-letter-whatsapp.png"});
+  const text="A New Year wish shared with me through Midnight Mail 💌";
+  if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Midnight Mail · New Year 2027",text});return}
+  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);shareWhatsApp(text);toast("Letter image saved. Attach it to your WhatsApp message.");
+ }catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not prepare letter image.")}
+}
 function shareWhatsApp(text){window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener,noreferrer")}
-
+async function shareMailboxWhatsApp(link,filename="midnight-mailbox-whatsapp.png"){
+ if(!link)return;
+ await shareStoryImage(mailboxInvitationOptions(link,"square",filename));
+}
+function shareWhatsAppInvite(link){return shareMailboxWhatsApp(link)}
 function downloadMailboxLinks(format,publicLink,privateLink){
  if(!publicLink||!privateLink){toast("Both mailbox links are not available yet.");return}
  const content=["MIDNIGHT MAIL - YOUR MAILBOX LINKS","","PUBLIC MAILBOX LINK",publicLink,"","PRIVATE OWNER LINK",privateLink,"","SECURITY NOTICE","Keep your private owner link secret. Anyone with it can access your owner mailbox and messages."];
@@ -141,9 +219,9 @@ function openOwnerUtility(kind){
    actions.append(copyButton,openLink);
    if(!privateMode){
     const instagram=utilityNode("button","button button-quiet","Share on Instagram");instagram.type="button";instagram.disabled=!value;
-    instagram.addEventListener("click",()=>shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link:value,filename:"midnight-mailbox-instagram-story.png",layout:"portrait",shareText:publicMailboxShareText(value)}));
+    instagram.addEventListener("click",()=>shareStoryImage(mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png")));
     const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!value;
-    whatsapp.addEventListener("click",()=>shareStoryImage({message:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal New Year wish!",sender:"Midnight Mail",letterStyle:"classic",filename:"midnight-mailbox-whatsapp.png",format:"square",shareText:publicMailboxShareText(value)}));
+    whatsapp.addEventListener("click",()=>shareMailboxWhatsApp(value,"midnight-mailbox-whatsapp.png"));
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
     shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
    }else card.append(heading,field,actions);
@@ -678,8 +756,8 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();$("messa
 $("closeCelebration")?.addEventListener("click",()=>{$("revealCelebration").hidden=true;document.body.classList.remove("new-year-reveal")});$("messageText").addEventListener("input",()=>{$("messageCount").textContent=$("messageText").value.length+" / 420";saveDraft();updateLivePreview()});$("messageSender").addEventListener("input",()=>{saveDraft();updateLivePreview()});document.querySelectorAll('input[name="letterStyle"]').forEach(x=>x.addEventListener("change",()=>{saveDraft();updateLivePreview()}));
 async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast("Link copied!")}catch{$(id).select();toast("Select and copy your link.")}}
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
-$("whatsappShare")?.addEventListener("click",e=>{e.preventDefault();const link=$("shareUrl")?.value||"";if(link)shareWhatsAppInvite(link)});
-$("instagramShare")?.addEventListener("click",()=>{const link=$("shareUrl")?.value||"";shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link,filename:"midnight-mailbox-invite.png",shareText:publicMailboxShareText(link)})});
+$("whatsappShare")?.addEventListener("click",e=>{e.preventDefault();const link=$("shareUrl")?.value||"";if(link)shareMailboxWhatsApp(link,"midnight-mailbox-whatsapp.png")});
+$("instagramShare")?.addEventListener("click",()=>{const link=$("shareUrl")?.value||"";shareStoryImage(mailboxInvitationOptions(link,"portrait","midnight-mailbox-invite.png"))});
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerPageRefresh")?.addEventListener("click",()=>window.location.reload());
@@ -1112,8 +1190,8 @@ $("creatorDialog").addEventListener("close",()=>{if(location.pathname==="/create
 
 document.querySelectorAll('a[href="#how"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigate("/how")}));
 document.querySelectorAll(".brand,.recipient-brand").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigate("/")}));
-$("openLetterMailbox").addEventListener("click",async()=>{if(!mailboxId){$("letterOwnerName").textContent="Mailbox ID is missing. Please reopen your private owner link.";return}await openOwner(mailboxId)});$("shareWishesWhatsApp")?.addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}shareWhatsAppInvite(urlFor(mailboxId))});
-$("shareWishesInstagram")?.addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"My Midnight Mailbox is open for New Year 2027. Leave me a personal message and make the year brighter.",footer:"Drop a little love in my mailbox ✨",link:urlFor(mailboxId),filename:"midnight-mailbox-invite.png",shareText:publicMailboxShareText(urlFor(mailboxId))})});
+$("openLetterMailbox").addEventListener("click",async()=>{if(!mailboxId){$("letterOwnerName").textContent="Mailbox ID is missing. Please reopen your private owner link.";return}await openOwner(mailboxId)});$("shareWishesWhatsApp")?.addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}shareMailboxWhatsApp(urlFor(mailboxId),"midnight-mailbox-whatsapp.png")});
+$("shareWishesInstagram")?.addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}shareStoryImage(mailboxInvitationOptions(urlFor(mailboxId),"portrait","midnight-mailbox-invite.png"))});
 window.addEventListener("scroll",scheduleSessionSave,{passive:true});
 window.addEventListener("pagehide",()=>saveLastSession());
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveLastSession()});
