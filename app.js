@@ -109,7 +109,7 @@ function openOwnerUtility(kind){
  $("ownerUtilityClose")?.focus();
 }
 
-async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
+async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,"x-device-time":String(Date.now()),...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
 
 // Internet-verified visitor clock. Date.now() is sampled only for comparison;
 // all countdown decisions use the server time advanced by performance.now().
@@ -137,6 +137,30 @@ async function syncTrustedClock(){
  })().finally(()=>{clockSyncInFlight=null});
  return clockSyncInFlight;
 }
+const CLOCK_SKEW_TOLERANCE_MS=10*60*1000;
+function serverClockMismatchCopy(){return "Your phone clock differs from internet time by more than 10 minutes. Turn on automatic date and time, then refresh. Your New Year cards will stay sealed until the clocks are within range."}
+async function verifyClockForRelease(){
+ try{
+  const clock=await syncTrustedClock();
+  const difference=Math.abs(clock.skew);
+  if(difference>CLOCK_SKEW_TOLERANCE_MS){
+   const minutes=Math.ceil(difference/60000);
+   return {ok:false,message:"Your phone clock differs from internet time by about "+minutes+" minutes. The allowed difference is 10 minutes. Turn on automatic date and time, then refresh. Your New Year cards will stay sealed until the clocks are within range."};
+  }
+  return {ok:true};
+ }catch(error){
+  return {ok:false,message:"We couldn't verify internet time. Your New Year cards will stay sealed until an internet time check succeeds. Check your connection and refresh."};
+ }
+}
+function holdOwnerRevealForClock(message){
+ ownerReleased=false;ownerMessages=[];
+ $("ownerStatus").textContent=message;
+ $("ownerRevealButton").hidden=true;$("ownerShareActions").hidden=true;
+ $("ownerRevealedMessages").hidden=true;
+ const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
+ const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";
+ startOwnerPolling();
+}
 function zonedParts(epoch, timeZone){
  const parts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(epoch));
  return Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,Number(p.value)]));
@@ -148,13 +172,13 @@ function localMidnightUtc(year,month,day,timeZone){
 }
 function scheduleVisitorNewYear(){
  clearTimeout(visitorCelebrationTimer);
- if(!trustedClock)return;
+ if(!trustedClock||Math.abs(trustedClock.skew)>CLOCK_SKEW_TOLERANCE_MS)return;
  const now=trustedNow(),p=zonedParts(now,zone),target=localMidnightUtc(2027,1,1,zone),seenKey="mm-visitor-new-year-2027:"+zone;
  let seen=false;try{seen=localStorage.getItem(seenKey)==="1"}catch{}
  if(seen)return;
  if(now>=target&&now<target+86400000){launchVisitorCelebration(seenKey);return}
  if(now<target){
-  visitorCelebrationTimer=setTimeout(()=>{if(!trustedClock)return;const current=trustedNow();if(current>=target)launchVisitorCelebration(seenKey);else scheduleVisitorNewYear()},Math.min(target-now,2147480000));
+  visitorCelebrationTimer=setTimeout(()=>{syncTrustedClock().catch(()=>{})},Math.min(target-now,2147480000));
  }
 }
 function launchVisitorCelebration(seenKey){
@@ -303,7 +327,10 @@ async function syncOwnerRelease(data=null){
  const token=get(OWNER_TOKEN_KEY);if(!token||!mailboxId||currentPage!=="my-mailbox")return false;
  try{
   const d=data||await api("/owner/"+token);
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return false}
   if(!d.released)return false;
+  const clockCheck=await verifyClockForRelease();
+  if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return false}
   const wasReleased=ownerReleased;ownerReleased=true;
   clearInterval(ownerPollTimer);ownerPollTimer=null;
   $("ownerStatus").textContent="Your messages are revealed.";
@@ -325,7 +352,10 @@ async function openFallingLetter(index=0){
  if(!token){toast("Open your private mailbox link to continue.");return}
  try{
   const d=await api("/owner/"+token);
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
+  const clockCheck=await verifyClockForRelease();
+  if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
   ownerReleased=true;$("ownerStatus").textContent="Your messages are revealed."
   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
   ownerMessages=Array.isArray(d.messages)?d.messages:[];
@@ -373,6 +403,7 @@ async function refreshOwnerMailbox(){
  if(!token||!mailboxId||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;
  try{
   const d=await api("/owner/"+token+"?summary=1");
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(!d.released){
    const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
    if(next!==current){count(next,true);renderMailboxScene(next)}
@@ -396,13 +427,18 @@ async function openOwner(id){
   const d=await api("/owner/"+token);
   if(!d||!d.ownerName||typeof d.released!=="boolean")throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
   $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
-  count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);
+  count(d.messageCount,true);renderMailboxScene(d.messageCount);
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(d.released){
+   const clockCheck=await verifyClockForRelease();
+   if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
+   ownerReleased=true;
    clearInterval(ownerPollTimer);ownerPollTimer=null;
    $("ownerStatus").textContent="Your messages are revealed.";
    $("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);
    $("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration();
   }else{
+   ownerReleased=false;
    $("ownerStatus").textContent="Your mailbox is sealed. Your messages will appear here when the reveal opens.";
    $("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;
    const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
@@ -429,7 +465,22 @@ async function loadMailbox(id){
   $("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";
   count(d.messageCount);
   if(publicCounter)publicCounter.hidden=false;
+  if(d.clockMismatch){
+   $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
+   $("arrivalTitle").textContent="Your New Year cards are still sealed";
+   $("arrivalCopy").textContent=serverClockMismatchCopy();
+   const celebration=$("revealCelebration");if(celebration)celebration.hidden=true;
+   return;
+  }
   if(d.released){
+   const clockCheck=await verifyClockForRelease();
+   if(!clockCheck.ok){
+    $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
+    $("arrivalCopy").textContent=clockCheck.message;
+    $("arrivalTitle").textContent="Your New Year cards are still sealed";
+    const celebration=$("revealCelebration");if(celebration)celebration.hidden=true;
+    return;
+   }
    $("submissionPanel").hidden=true;
      $("revealedMessages").hidden=false;
    renderMessages(d.messages||[]);
