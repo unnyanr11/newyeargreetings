@@ -284,20 +284,29 @@ async function openOwnerUtility(kind){
    if(!value){openLink.setAttribute("aria-disabled","true");openLink.addEventListener("click",e=>e.preventDefault())}
    actions.append(copyButton,openLink);
    if(!privateMode){
-    const instagram=utilityNode("button","button button-quiet","Share on Instagram");instagram.type="button";instagram.disabled=!value;
-    const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!value;
+    const instagram=utilityNode("button","button button-quiet","Instagram · Preparing image…");instagram.type="button";instagram.disabled=!value;
+    const whatsapp=utilityNode("button","button button-whatsapp","WhatsApp · Preparing image…");whatsapp.type="button";whatsapp.disabled=!value;
+    let instagramFile=null,whatsappFile=null,shareImagesReady=false,shareImagesError=null;
+    const shareOptions={
+     instagram:mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png"),
+     whatsapp:mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png")
+    };
+    instagram.addEventListener("click",()=>{
+     if(!shareImagesReady){toast(shareImagesError||"Your sharing image is still being prepared. Please try again in a moment.");return}
+     sharePreparedStoryFile(instagram,instagramFile,shareOptions.instagram);
+    });
+    whatsapp.addEventListener("click",()=>{
+     if(!shareImagesReady){toast(shareImagesError||"Your sharing image is still being prepared. Please try again in a moment.");return}
+     sharePreparedStoryFile(whatsapp,whatsappFile,shareOptions.whatsapp);
+    });
     if(value){
-     instagram.disabled=true;whatsapp.disabled=true;
-     const instagramOptions=mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png");
-     const whatsappOptions=mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png");
-     Promise.all([makeStoryFile(instagramOptions),makeStoryFile(whatsappOptions)]).then(([instagramFile,whatsappFile])=>{
-      instagram.disabled=false;whatsapp.disabled=false;
-      instagram.addEventListener("click",()=>sharePreparedStoryFile(instagram,instagramFile,instagramOptions));
-      whatsapp.addEventListener("click",()=>sharePreparedStoryFile(whatsapp,whatsappFile,whatsappOptions));
+     Promise.all([makeStoryFile(shareOptions.instagram),makeStoryFile(shareOptions.whatsapp)]).then(([igFile,waFile])=>{
+      instagramFile=igFile;whatsappFile=waFile;shareImagesReady=true;
+      instagram.textContent="Share on Instagram";whatsapp.textContent="Share on WhatsApp";
      }).catch(e=>{
-      instagram.disabled=false;whatsapp.disabled=false;
-      instagram.addEventListener("click",()=>toast(e?.message||"Could not prepare the Instagram image."));
-      whatsapp.addEventListener("click",()=>toast(e?.message||"Could not prepare the WhatsApp image."));
+      shareImagesError=e?.message||"Could not prepare the sharing images.";
+      instagram.textContent="Retry Instagram image";whatsapp.textContent="Retry WhatsApp image";
+      instagram.classList.add("has-error");whatsapp.classList.add("has-error");
      });
     }
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
