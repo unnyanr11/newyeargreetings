@@ -817,3 +817,8 @@ body.visitor-celebrating{overflow:hidden}
 .mm-share-signoff{margin-top:70px;font-size:36px}
 .mm-share-sender{font-size:40px;font-weight:700;color:#173653;margin-top:18px}
 .mm-share-footer{text-align:center;font-size:30px;font-style:italic;color:#7b756d;margin-top:78px;letter-spacing:1px}
+
+/* Prevent repeated social-share taps while the native share sheet is opening. */
+button[data-sharing="true"]{opacity:.82;cursor:wait;pointer-events:none}
+.share-loading-spinner{display:inline-block;width:1em;height:1em;flex:0 0 1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:shareSpin .72s linear infinite;vertical-align:-.12em}
+@keyframes shareSpin{to{transform:rotate(360deg)}}
