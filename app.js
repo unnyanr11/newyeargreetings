@@ -242,7 +242,7 @@ async function initMailbox3D(){
 
   threeHost.addEventListener("pointerdown",pointerDown);threeHost.addEventListener("pointermove",pointerMove);threeHost.addEventListener("pointerup",pointerEnd);threeHost.addEventListener("pointercancel",pointerEnd);
 
-  let previousFrame=performance.now();const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;doorAngle+=(doorTarget-doorAngle)*.055;doorPivot.rotation.x=doorAngle;const now=performance.now(),dt=Math.min(.04,(now-previousFrame)/1000);previousFrame=now;for(const g of envelopeMeshes){const d=g.userData;if(!d.landed){d.velocityY-=9.2*dt;g.position.y+=d.velocityY*dt;g.position.x+=d.velocityX*dt;g.rotation.z+=d.angularVelocity*dt;d.velocityX*=Math.pow(.985,dt*60);d.angularVelocity*=Math.pow(.985,dt*60);if(g.position.y<=d.landY){g.position.y=d.landY;if(Math.abs(d.velocityY)>.48&&d.bounces<3){d.velocityY=Math.abs(d.velocityY)*.34;d.angularVelocity*=.42;d.bounces++}else{d.velocityY=0;d.landed=true;d.angularVelocity*=.12}}}else{g.position.y=d.landY+Math.sin(now*.0015+d.letterIndex)*.008;g.rotation.z+=(Math.sin(d.letterIndex*1.7)*.045-g.rotation.z)*.008}}const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;if(revealActive){let active=0;for(const p of sparkles){if(p.life<=0){p.mesh.visible=false;continue}active++;p.mesh.position.addScaledVector(p.v,dt);p.v.y-=2.2*dt;p.life-=dt*.72;p.mesh.scale.setScalar(Math.max(.05,p.life))}if(!active)revealActive=false}renderer.render(scene,camera)};animate();
+  let previousFrame=performance.now();const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;doorAngle+=(doorTarget-doorAngle)*.055;doorPivot.rotation.x=doorAngle;const now=performance.now(),dt=Math.min(.04,(now-previousFrame)/1000);previousFrame=now;for(const g of envelopeMeshes){const d=g.userData;if(!d.started){if(now<d.spawnAt)continue;d.started=true;g.visible=true}if(!d.landed){d.velocityY-=9.2*dt;g.position.y+=d.velocityY*dt;g.position.x+=d.velocityX*dt;g.position.z+=d.velocityZ*dt;g.rotation.x+=d.angularVelocityX*dt;g.rotation.z+=d.angularVelocity*dt;d.velocityX*=Math.pow(.985,dt*60);d.velocityZ*=Math.pow(.985,dt*60);d.angularVelocityX*=Math.pow(.992,dt*60);d.angularVelocity*=Math.pow(.985,dt*60);if(g.position.y<=d.landY){g.position.y=d.landY;if(Math.abs(d.velocityY)>.48&&d.bounces<2){d.velocityY=Math.abs(d.velocityY)*.28;d.velocityX*=.52;d.velocityZ*=.52;d.angularVelocityX*=.45;d.angularVelocity*=.42;d.bounces++}else{d.velocityY=0;d.landed=true;d.velocityX=0;d.velocityZ=0;d.angularVelocityX=0;d.angularVelocity=0;g.rotation.x=-Math.PI/2;g.rotation.y=0;g.rotation.z=0}}}}const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;if(revealActive){let active=0;for(const p of sparkles){if(p.life<=0){p.mesh.visible=false;continue}active++;p.mesh.position.addScaledVector(p.v,dt);p.v.y-=2.2*dt;p.life-=dt*.72;p.mesh.scale.setScalar(Math.max(.05,p.life))}if(!active)revealActive=false}renderer.render(scene,camera)};animate();
   const envelopeGroup=new THREE.Group();scene.add(envelopeGroup);
   const envelopePaper=new THREE.MeshStandardMaterial({color:0xf5e5c9,roughness:.82});
   const envelopeFlap=new THREE.MeshStandardMaterial({color:0xd8b98e,roughness:.8});
@@ -254,16 +254,21 @@ async function initMailbox3D(){
    totalLetters=Math.max(0,Math.floor(Number(n)||0));
    letterPage=Math.max(0,Math.min(Math.floor(page),Math.max(0,Math.ceil(totalLetters/pageSize)-1)));
    for(const oldEnvelope of envelopeMeshes){oldEnvelope.traverse(part=>{if(part.geometry)part.geometry.dispose()})}envelopeGroup.clear();envelopeMeshes.length=0;
-   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first);
+   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+180;
    for(let local=0;local<count;local++){
     const index=first+local,g=new THREE.Group();
     const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075,5,.025),envelopePaper);body.castShadow=true;body.receiveShadow=true;g.add(body);
     const flap=new THREE.Mesh(new THREE.ConeGeometry(.34,.25,3),envelopeFlap);flap.rotation.z=Math.PI;flap.rotation.x=Math.PI/2;flap.position.set(0,.03,.055);g.add(flap);
     const seal=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),sealMat);seal.position.set(0,-.015,.105);g.add(seal);
-    const col=local%6,row=Math.floor(local/6),x=(col-2.5)*.72,z=.65+row*.48;
-    g.position.set(x,5.05+(local%4)*.12,z);
-    g.rotation.set((local%3)*.08,(local%5)*.12,((local%7)-3)*.08);
-    g.userData={letterIndex:index,velocityY:0,velocityX:(Math.random()-.5)*.34,angularVelocity:(Math.random()-.5)*1.6,landed:false,bounces:0,landY:.245,landX:x};
+    const angle=.7+(local%6)*.34,radius=1.35+Math.floor(local/6)*.25;
+    const landX=Math.cos(angle)*radius,landZ=Math.sin(angle)*radius;
+    const moundTerm=Math.max(0,1-(landX*landX)/(3.15*3.15)-(landZ*landZ)/(1.75*1.75));
+    const groundY=.02+.22*Math.sqrt(moundTerm),landY=groundY+.043;
+    const startX=landX*.12,startZ=-.18;
+    g.position.set(startX,5.25+(local%3)*.08,startZ);
+    g.rotation.set(0,(local%3-.8)*.06,(local%5-2)*.045);
+    g.visible=false;
+    g.userData={letterIndex:index,spawnAt:startTime+local*380,started:false,velocityY:0,velocityX:(landX-startX)*.92,velocityZ:(landZ-startZ)*.92,angularVelocityX:-1.35+(local%3)*.08,angularVelocity:(local%5-2)*.5,landed:false,bounces:0,landY,landX,landZ};
     envelopeGroup.add(g);envelopeMeshes.push(g);
    }
    if(letterPageControl){letterPageControl.querySelector(".envelope-page-label").textContent=totalLetters?("Envelopes "+(first+1)+"–"+(first+count)+" of "+totalLetters):"No letters yet";letterPageControl.querySelector(".envelope-page-prev").disabled=letterPage===0;letterPageControl.querySelector(".envelope-page-next").disabled=letterPage>=Math.ceil(totalLetters/pageSize)-1;letterPageControl.hidden=totalLetters===0;const list=letterPageControl.querySelector(".envelope-access-list");list.replaceChildren();for(let k=0;k<count;k++){const b=document.createElement("button");b.type="button";b.className="envelope-access-button";b.textContent="Letter "+(first+k+1);b.setAttribute("aria-label","Open letter "+(first+k+1));b.disabled=!ownerReleased;b.addEventListener("click",()=>openFallingLetter(first+k));list.append(b)}}
