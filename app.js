@@ -328,7 +328,9 @@ function renderFallbackLetters(total){
   letter.style.setProperty("--land-rotate",((index%7-3)*8)+"deg");
   letter.addEventListener("click",()=>{if(ownerReleased)openFallingLetter(index)});
   ground.append(letter);
- }function renderOwnerMessages(messages,updateScene=true){
+ }
+}
+function renderOwnerMessages(messages,updateScene=true){
  ownerMessages=Array.isArray(messages)?messages:[];
  if(updateScene&&mailbox3d)mailbox3d.setLetters(ownerMessages.length,0,ownerMessages);
  const host=$("ownerRevealedMessages");if(!host)return;
