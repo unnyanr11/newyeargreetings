@@ -10,6 +10,76 @@ function browserId(){let id=get(BROWSER_KEY);if(!id){id=crypto.randomUUID();if(!
 function toast(s){const t=$("toast");if(!t)return;t.textContent=s;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2500)}
 function urlFor(id){return location.origin+"/mailbox/"+encodeURIComponent(id)}
 function ownerUrl(token){return location.origin+"/my-mailbox/"+encodeURIComponent(token)}
+
+function closeOwnerMenu(){
+ const panel=$("ownerMenuPanel"),button=$("ownerMenuToggle");
+ if(panel)panel.hidden=true;
+ button?.setAttribute("aria-expanded","false");
+}
+function closeOwnerUtility(){
+ const modal=$("ownerUtilityModal");if(!modal)return;
+ modal.hidden=true;modal.setAttribute("aria-hidden","true");
+ document.body.classList.remove("owner-utility-open");
+ $("ownerMenuToggle")?.focus();
+}
+function utilityNode(tag,className,text){
+ const node=document.createElement(tag);
+ if(className)node.className=className;
+ if(text!==undefined)node.textContent=text;
+ return node;
+}
+function openOwnerUtility(kind){
+ closeOwnerMenu();
+ const modal=$("ownerUtilityModal"),content=$("ownerUtilityContent"),title=$("ownerUtilityTitle");
+ if(!modal||!content||!title)return;
+ content.replaceChildren();
+ if(kind==="connect"){
+  title.textContent="Connect";
+  const intro=utilityNode("p","owner-utility-intro","Let's stay connected beyond the New Year.");
+  const instagram=utilityNode("a","owner-utility-social owner-utility-instagram");
+  instagram.href="https://www.instagram.com/dammit.forever/";
+  instagram.target="_blank";instagram.rel="noopener noreferrer";
+  instagram.append(utilityNode("span","owner-utility-social-icon","◎"),utilityNode("span","owner-utility-social-copy","Instagram"));
+  instagram.append(utilityNode("span","owner-utility-arrow","↗"));
+  const whatsapp=utilityNode("a","owner-utility-social owner-utility-whatsapp");
+  whatsapp.href="https://chat.whatsapp.com/F4IBfjSyencGBjnWqvI9Xo?s=sh&p=a&iam=2";
+  whatsapp.target="_blank";whatsapp.rel="noopener noreferrer";
+  whatsapp.append(utilityNode("span","owner-utility-social-icon","◉"),utilityNode("span","owner-utility-social-copy","Join WhatsApp group"));
+  whatsapp.append(utilityNode("span","owner-utility-arrow","↗"));
+  content.append(intro,instagram,whatsapp);
+ }else{
+  title.textContent="My Links";
+  content.append(utilityNode("p","owner-utility-intro","Your public link is for sharing. Keep your private owner link secret."));
+  const token=get(OWNER_TOKEN_KEY),publicLink=mailboxId?urlFor(mailboxId):"",privateLink=token?ownerUrl(token):"";
+  const makeLinkCard=(label,description,value,privateMode)=>{
+   const card=utilityNode("section","owner-link-entry");
+   const heading=utilityNode("div","owner-link-entry-heading");
+   heading.append(utilityNode("strong","",label),utilityNode("small","",description));
+   const field=utilityNode("input","owner-link-value");field.type="text";field.readOnly=true;field.value=value;field.setAttribute("aria-label",label);
+   const actions=utilityNode("div","owner-link-entry-actions");
+   const copyButton=utilityNode("button","button button-gold", "Copy link");copyButton.type="button";copyButton.disabled=!value;
+   copyButton.addEventListener("click",async()=>{
+    try{await navigator.clipboard.writeText(value);toast(privateMode?"Private link copied. Keep it safe.":"Public link copied!")}
+    catch{field.focus();field.select();const ok=document.execCommand("copy");toast(ok?"Link copied!":"Press and hold the selected link to copy it.")}
+   });
+   const openLink=utilityNode("a","button button-quiet","Open link ↗");
+   openLink.href=value||"#";openLink.target="_blank";openLink.rel="noopener noreferrer";
+   if(!value){openLink.setAttribute("aria-disabled","true");openLink.addEventListener("click",e=>e.preventDefault())}
+   actions.append(copyButton,openLink);
+   card.append(heading,field,actions);
+   if(privateMode&&!value)card.append(utilityNode("p","owner-link-warning","Your private owner link isn't saved in this browser. Reopen the original private owner link to recover it."));
+   if(privateMode&&value)card.append(utilityNode("p","owner-link-warning","Anyone with this link can access your private mailbox. Do not share it publicly."));
+   return card;
+  };
+  content.append(
+   makeLinkCard("Public mailbox link","Share this with friends, family and followers.",publicLink,false),
+   makeLinkCard("Private owner link","Use this link to open your owner mailbox.",privateLink,true)
+  );
+ }
+ modal.hidden=false;modal.setAttribute("aria-hidden","false");document.body.classList.add("owner-utility-open");
+ $("ownerUtilityClose")?.focus();
+}
+
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||"Mailbox service unavailable.");return data}
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
 function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt:data.releaseAt,messageCount:data.messageCount,released:false};sessionStorage.setItem("mm:"+key,JSON.stringify({at:Date.now(),data:safe}))}catch{}}
@@ -593,7 +663,29 @@ $("ownerViewReset")?.addEventListener("click",()=>{if(mailbox3d)mailbox3d.reset(
 $("rotateOwnerLink").addEventListener("click",async()=>{const b=$("rotateOwnerLink");b.disabled=true;try{const r=await api("/mailboxes/"+encodeURIComponent(mailboxId)+"/owner-link",{method:"POST",body:JSON.stringify({ownerToken:get(OWNER_TOKEN_KEY)})});if(!r.ownerToken)throw Error("The service did not return a new owner link.");if(!set(OWNER_TOKEN_KEY,r.ownerToken))throw Error("Browser storage is unavailable. Save the new private link immediately.");$("rotatedOwnerLink").value=ownerUrl(r.ownerToken);$("rotateOwnerResult").hidden=false;toast("Private owner link replaced. The previous link is invalid.")}catch(e){$("ownerError").textContent=e.message}finally{b.disabled=false}});
 $("copyRotatedOwnerLink").addEventListener("click",()=>copy("rotatedOwnerLink"));
 $("ownerRevealButton").addEventListener("click",()=>navigate("/mailbox/"+mailboxId+"?view=public"));
-$("closeOwner").addEventListener("click",()=>{const panel=$("ownerScreen");if(panel)panel.hidden=true;document.body.classList.remove("owner-mode");});$("closeCreator").addEventListener("click",()=>{const dialog=$("creatorDialog");if(dialog?.open)dialog.close();navigate(pendingMailboxId?"/letter/"+pendingMailboxId:"/")});
+$("ownerMenuToggle").addEventListener("click",e=>{
+ e.stopPropagation();
+ const panel=$("ownerMenuPanel"),button=$("ownerMenuToggle"),opening=!!panel?.hidden;
+ if(panel)panel.hidden=!opening;
+ button?.setAttribute("aria-expanded",String(opening));
+});
+$("ownerMenuPanel").addEventListener("click",e=>{
+ const item=e.target.closest("[data-owner-menu-action]");if(!item)return;
+ openOwnerUtility(item.dataset.ownerMenuAction);
+});
+$("ownerUtilityClose").addEventListener("click",closeOwnerUtility);
+$("ownerUtilityModal").addEventListener("click",e=>{if(e.target===$("ownerUtilityModal"))closeOwnerUtility()});
+document.addEventListener("click",e=>{
+ const wrap=document.querySelector(".owner-menu-wrap");
+ if(wrap&&!wrap.contains(e.target))closeOwnerMenu();
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"){
+  const modal=$("ownerUtilityModal");if(modal&&!modal.hidden){closeOwnerUtility();return}
+  closeOwnerMenu();
+ }
+});
+$("closeCreator").addEventListener("click",()=>{const dialog=$("creatorDialog");if(dialog?.open)dialog.close();navigate(pendingMailboxId?"/letter/"+pendingMailboxId:"/")});
 $("cancelCreator").addEventListener("click",()=>{const dialog=$("creatorDialog");if(dialog?.open)dialog.close();navigate("/")});
 $("creatorDialog").addEventListener("close",()=>{if(location.pathname==="/create"){history.replaceState({},"","/");saveLastSession(0);route()}});
 
