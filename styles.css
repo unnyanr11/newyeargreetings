@@ -718,3 +718,21 @@ body.owner-utility-open{overflow:hidden}
  .recipient-footer{padding-top:24px;font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){.recipient-screen{scroll-behavior:auto}}
+
+
+/* Clear mobile-only cue that the owner dashboard continues below the 3D scene. */
+.owner-scroll-down{display:none}
+@media(max-width:600px){
+ .owner-scroll-down{
+  position:absolute;z-index:14;left:50%;bottom:calc(62px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:40px;padding:8px 15px;border:1px solid #f4cf91a8;border-radius:999px;
+  background:rgba(12,25,43,.9);color:#ffe7bf;box-shadow:0 6px 22px #0005;
+  font:700 11px/1 var(--sans);letter-spacing:.2px;white-space:nowrap;
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+ }
+ .owner-scroll-down span:first-child{font:700 19px/1 var(--sans);color:var(--gold);animation:owner-scroll-nudge 1.6s ease-in-out infinite}
+ .owner-scroll-down:focus-visible{outline:2px solid #fff0d6;outline-offset:3px}
+}
+@keyframes owner-scroll-nudge{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+@media(prefers-reduced-motion:reduce){.owner-scroll-down span:first-child{animation:none}}
