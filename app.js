@@ -146,6 +146,25 @@ async function runShareButton(button,action){
   button.innerHTML=original;button.disabled=false;button.removeAttribute("aria-busy");delete button.dataset.sharing;
  }
 }
+function downloadShareImage(file){
+ const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+}
+function sharePreparedStoryFile(button,file,o){
+ if(!file)return;
+ if(navigator.share&&navigator.canShare?.({files:[file]})){
+  const payload={files:[file],title:"Midnight Mail · New Year 2027"};
+  if(o.shareText)payload.text=o.shareText;
+  try{
+   const request=navigator.share(payload);
+   if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
+   request.catch(e=>{if(e?.name!=="AbortError")toast(e?.message||"Could not open the share sheet.")}).finally(()=>{if(button){button.disabled=false;button.removeAttribute("aria-busy")}});
+   return;
+  }catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not open the share sheet.");return;}
+ }
+ downloadShareImage(file);
+ if(o.shareTarget==="whatsapp"){shareWhatsApp(publicMailboxShareText(o.link));toast("Image saved. Attach it to WhatsApp before sending.")}
+ else toast("Story image saved. Open Instagram and add it to your Story.");
+}
 async function shareStoryImage(o){
  try{
   const file=await makeStoryFile(o);
@@ -154,7 +173,7 @@ async function shareStoryImage(o){
    if(o.shareText)payload.text=o.shareText;
    await navigator.share(payload);return;
   }
-  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+  downloadShareImage(file);
   if(o.shareTarget==="whatsapp"){shareWhatsApp(publicMailboxShareText(o.link));toast("Image saved. Attach it to WhatsApp before sending.")}
   else toast("Story image saved. Open Instagram and add it to your Story.");
  }catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not prepare the sharing image.")}
@@ -254,9 +273,21 @@ function openOwnerUtility(kind){
    actions.append(copyButton,openLink);
    if(!privateMode){
     const instagram=utilityNode("button","button button-quiet","Share on Instagram");instagram.type="button";instagram.disabled=!value;
-    instagram.addEventListener("click",()=>runShareButton(instagram,()=>shareStoryImage(mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png"))));
     const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!value;
-    whatsapp.addEventListener("click",()=>runShareButton(whatsapp,()=>shareMailboxWhatsApp(value,"midnight-mailbox-whatsapp.png")));
+    if(value){
+     instagram.disabled=true;whatsapp.disabled=true;
+     const instagramOptions=mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png");
+     const whatsappOptions=mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png");
+     Promise.all([makeStoryFile(instagramOptions),makeStoryFile(whatsappOptions)]).then(([instagramFile,whatsappFile])=>{
+      instagram.disabled=false;whatsapp.disabled=false;
+      instagram.addEventListener("click",()=>sharePreparedStoryFile(instagram,instagramFile,instagramOptions));
+      whatsapp.addEventListener("click",()=>sharePreparedStoryFile(whatsapp,whatsappFile,whatsappOptions));
+     }).catch(e=>{
+      instagram.disabled=false;whatsapp.disabled=false;
+      instagram.addEventListener("click",()=>toast(e?.message||"Could not prepare the Instagram image."));
+      whatsapp.addEventListener("click",()=>toast(e?.message||"Could not prepare the WhatsApp image."));
+     });
+    }
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
     shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
    }else card.append(heading,field,actions);
