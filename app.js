@@ -109,7 +109,7 @@ function openOwnerUtility(kind){
  $("ownerUtilityClose")?.focus();
 }
 
-async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||"Mailbox service unavailable.");return data}
+async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
 function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt:data.releaseAt,messageCount:data.messageCount,released:false};sessionStorage.setItem("mm:"+key,JSON.stringify({at:Date.now(),data:safe}))}catch{}}
 function countdown(iso,id,onComplete){clearInterval(timer);const el=$(id);if(!el)return;let completed=false;const tick=()=>{const n=Math.max(0,Math.floor((new Date(iso)-Date.now())/1000));if(!n){el.textContent="The reveal time has arrived.";clearInterval(timer);if(!completed){completed=true;onComplete?.()}return}el.textContent=Math.floor(n/86400)+"d "+Math.floor(n%86400/3600)+"h "+Math.floor(n%3600/60)+"m "+n%60+"s"};tick();if(!completed)timer=setInterval(tick,1000)}
@@ -290,7 +290,56 @@ function showLetterReader(index){
 async function openOwner(id){mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());$("ownerError").textContent="";try{let token=get(OWNER_TOKEN_KEY),d=null;if(token){try{d=await api("/owner/"+token)}catch(e){if(!/invalid or expired/i.test(e.message))throw e;token=null}}if(!token){throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");}$("ownerGreeting").textContent="Your mailbox, "+d.ownerName;count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);countdown(d.releaseAt,"ownerCountdown",()=>syncOwnerRelease());$("ownerStatus").textContent=d.released?"Your messages are revealed.":"Your mailbox is sealed until the countdown ends.";if(d.released){$("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);$("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration()}else{$("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";}}catch(e){$("ownerError").textContent=e.message}}
 function renderMessages(messages){count(messages.length);$("messageList").replaceChildren();$("revealedCount").textContent=messages.length+" message"+(messages.length===1?"":"s")+" collected";if(!messages.length){const p=document.createElement("p");p.textContent="No messages were submitted."; $("messageList").append(p);return}for(const m of messages){const a=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p");a.className="revealed-message letter-"+(m.letter_style||"classic");h.textContent=m.sender_name;p.textContent=m.message;a.append(h,p);$("messageList").append(a)}}
 async function openLetter(id){mailboxId=id;showOnly("letter");$("letterOwnerName").textContent="Your mailbox";try{const d=await api("/mailboxes/"+id);$("letterOwnerName").textContent=d.ownerName+"’s mailbox";$("letterCountdown").textContent="Reveal: "+new Date(d.releaseAt).toLocaleString()}catch(e){$("letterOwnerName").textContent="Your mailbox is ready";$("letterCountdown").textContent=""}}
-async function loadMailbox(id){mailboxId=id;showOnly("mailbox");$("arrivalCopy").textContent="Leave your name and a New Year message. Every wish stays sealed until the reveal.";try{const d=await api("/mailboxes/"+id);if(!d.released)writeCache("mailbox:"+id,d);$("arrivalTitle").textContent="A New Year mailbox for "+d.ownerName;$("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";const publicCounter=$("messageCounter");if(publicCounter)publicCounter.hidden=true;countdown(d.releaseAt,"tapHint");if(d.released){$("submissionPanel").hidden=true;$("senderCountdownPanel").hidden=true;$("revealedMessages").hidden=false;renderMessages(d.messages||[]);$("arrivalCopy").textContent="The New Year wishes have been revealed.";const celebration=$("revealCelebration");if(celebration){celebration.hidden=false;document.body.classList.add("new-year-reveal")}}else{$("submissionPanel").hidden=false;$("revealedMessages").hidden=true;restoreDraft(id);updateLivePreview();}}catch(e){$("arrivalTitle").textContent="Mailbox not found";$("arrivalCopy").textContent=e.message;$("submissionPanel").hidden=true;$("tapHint").textContent=""}}
+async function loadMailbox(id){
+ mailboxId=id;showOnly("mailbox");
+ const notFound=$("mailboxNotFound"),publicCounter=$("messageCounter");
+ if(notFound)notFound.hidden=true;
+ if(publicCounter)publicCounter.hidden=true;
+ $("submissionPanel").hidden=true;
+ $("senderCountdownPanel").hidden=true;
+ $("revealedMessages").hidden=true;
+ $("arrivalTitle").textContent="Loading mailbox…";
+ $("arrivalCopy").textContent="Checking this mailbox link.";
+ try{
+  const d=await api("/mailboxes/"+id);
+  if(!d.released)writeCache("mailbox:"+id,d);
+  $("arrivalTitle").textContent="A New Year mailbox for "+d.ownerName;
+  $("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";
+  count(d.messageCount);
+  if(publicCounter)publicCounter.hidden=false;
+  countdown(d.releaseAt,"tapHint");
+  if(d.released){
+   $("submissionPanel").hidden=true;
+   $("senderCountdownPanel").hidden=true;
+   $("revealedMessages").hidden=false;
+   renderMessages(d.messages||[]);
+   $("arrivalCopy").textContent="The New Year wishes have been revealed.";
+   const celebration=$("revealCelebration");
+   if(celebration){celebration.hidden=false;document.body.classList.add("new-year-reveal")}
+  }else{
+   $("submissionPanel").hidden=false;
+   $("senderCountdownPanel").hidden=false;
+   $("revealedMessages").hidden=true;
+   restoreDraft(id);updateLivePreview();
+  }
+ }catch(e){
+  const missing=e.status===404||/mailbox not found|mailbox does not exist|mailbox was not found/i.test(e.message);
+  $("submissionPanel").hidden=true;
+  $("senderCountdownPanel").hidden=true;
+  $("revealedMessages").hidden=true;
+  if(publicCounter)publicCounter.hidden=true;
+  $("tapHint").textContent="";
+  if(missing){
+   $("arrivalTitle").textContent="Mailbox not found";
+   $("arrivalCopy").textContent="This link doesn't lead to an active mailbox. You can create a new one and share it with your friends.";
+   if(notFound)notFound.hidden=false;
+  }else{
+   $("arrivalTitle").textContent="We couldn't load this mailbox";
+   $("arrivalCopy").textContent="Please check your connection and try opening this link again.";
+   if(notFound)notFound.hidden=true;
+  }
+ }
+}
 async function route(){const path=location.pathname.replace(/\/+$/,"")||"/";const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){const token=path.split("/")[2];if(token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)){try{const d=await api("/owner/"+token);set(OWNER_KEY,d.id);set(OWNER_TOKEN_KEY,token);await openOwner(d.id)}catch(e){showOnly("my-mailbox");$("ownerError").textContent=e.message}}else navigate("/",true);return}if(path==="/dashboard"||path==="/my-mailbox"){const id=get(OWNER_KEY);if(id){if(path==="/dashboard")navigate("/my-mailbox",true);await openOwner(id);return}navigate("/",true);toast("Create a mailbox on this browser first.");return}if(path==="/create"){showOnly("home");$("shareResult").hidden=true;$("formError").textContent="";if(!$("creatorDialog").open)$("creatorDialog").showModal();return}if(path==="/how"){showOnly("how");window.scrollTo({top:0,behavior:"instant"});return}showOnly("home")}
 $("mailboxForm").addEventListener("submit",e=>{e.preventDefault();createMailbox()});
 function draftKey(id){return "mm-draft:"+id}
