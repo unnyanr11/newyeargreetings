@@ -195,6 +195,12 @@ async function runShareButton(button,action,loadingText="Opening…"){
 function downloadShareImage(file){
  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
 }
+async function shareMailboxInvite(button,options){
+ return runShareButton(button,async()=>{
+  const file=await getOrCreateShareImage(options);
+  await sharePreparedStoryFile(button,file,options);
+ },"Preparing image…");
+}
 async function sharePreparedStoryFile(button,file,o){
  if(!file)return;
  if(navigator.share&&navigator.canShare?.({files:[file]})){
@@ -332,14 +338,8 @@ async function openOwnerUtility(kind){
      instagram:mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png"),
      whatsapp:mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png")
     };
-    instagram.addEventListener("click",()=>runShareButton(instagram,async()=>{
-     const file=await getOrCreateShareImage(shareOptions.instagram);
-     await sharePreparedStoryFile(instagram,file,shareOptions.instagram);
-    },"Preparing image…"));
-    whatsapp.addEventListener("click",()=>runShareButton(whatsapp,async()=>{
-     const file=await getOrCreateShareImage(shareOptions.whatsapp);
-     await sharePreparedStoryFile(whatsapp,file,shareOptions.whatsapp);
-    },"Preparing image…"));
+    instagram.addEventListener("click",()=>shareMailboxInvite(instagram,shareOptions.instagram));
+    whatsapp.addEventListener("click",()=>shareMailboxInvite(whatsapp,shareOptions.whatsapp));
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
     shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
    }else card.append(heading,field,actions);
@@ -492,9 +492,13 @@ function saveLastSession(scrollY=window.scrollY){
 }
 function scheduleSessionSave(){clearTimeout(sessionSaveTimer);sessionSaveTimer=setTimeout(()=>saveLastSession(),180)}
 function validSavedPath(path){if(typeof path!=="string"||!path.startsWith("/")||path.startsWith("//"))return false;return path==="/"||path==="/create"||path==="/how"||path==="/dashboard"||path==="/my-mailbox"||/^\/mailbox\/[A-Za-z0-9_-]{32}(?:\?.*)?$/.test(path)||/^\/letter\/[A-Za-z0-9_-]{32}$/.test(path)||/^\/my-mailbox\/[A-Za-z0-9_-]{40,50}$/.test(path)}
-function navigate(path,replace=false){if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);saveLastSession(0);route()}
+function navigate(path,replace=false){const createdId=createdMailboxId();if(path==="/"&&createdId)path="/letter/"+createdId;if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);saveLastSession(0);route()}
 function showCreate(){const popup=$("globalFriendsPopup");if(popup&&!popup.hidden)closeSocialPopup();navigate("/create")}
 const CREATOR_PROGRESS_KEY="mm-creator-progress-v1";
+function createdMailboxId(){
+ const id=get(OWNER_KEY),token=get(OWNER_TOKEN_KEY);
+ return id&&/^[A-Za-z0-9_-]{32}$/.test(id)&&token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)?id:null;
+}
 function saveCreatorProgress(){
  const data={
   ownerName:$("ownerName")?.value||"",
@@ -846,7 +850,7 @@ async function loadMailbox(id){
   }
  }
 }
-async function route(){const path=location.pathname.replace(/\/+$/,"")||"/";const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){
+async function route(){let path=location.pathname.replace(/\/+$/,"")||"/";const lockedMailboxId=createdMailboxId();if(path==="/"&&lockedMailboxId){path="/letter/"+lockedMailboxId;history.replaceState({}, "",path);saveLastSession(0)}const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){
  const token=path.split("/")[2];
  if(token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)){
   try{
@@ -881,8 +885,17 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();$("messa
 $("closeCelebration")?.addEventListener("click",()=>{$("revealCelebration").hidden=true;document.body.classList.remove("new-year-reveal")});$("messageText").addEventListener("input",()=>{$("messageCount").textContent=$("messageText").value.length+" / 420";saveDraft();updateLivePreview()});$("messageSender").addEventListener("input",()=>{saveDraft();updateLivePreview()});document.querySelectorAll('input[name="letterStyle"]').forEach(x=>x.addEventListener("change",()=>{saveDraft();updateLivePreview()}));
 async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast("Link copied!")}catch{$(id).select();toast("Select and copy your link.")}}
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
-$("whatsappShare")?.addEventListener("click",e=>{e.preventDefault();const button=e.currentTarget,link=$("shareUrl")?.value||"";if(link)runShareButton(button,()=>shareMailboxWhatsApp(link,"midnight-mailbox-whatsapp.png"))});
-$("instagramShare")?.addEventListener("click",e=>{const button=e.currentTarget,link=$("shareUrl")?.value||"";runShareButton(button,()=>shareStoryImage(mailboxInvitationOptions(link,"portrait","midnight-mailbox-invite.png")))});
+$("whatsappShare")?.addEventListener("click",e=>{
+ e.preventDefault();
+ const button=e.currentTarget,link=$("shareUrl")?.value||"";
+ if(!link){toast("Your public mailbox link is not available yet.");return}
+ shareMailboxInvite(button,mailboxInvitationOptions(link,"square","midnight-mailbox-whatsapp.png"));
+});
+$("instagramShare")?.addEventListener("click",e=>{
+ const button=e.currentTarget,link=$("shareUrl")?.value||"";
+ if(!link){toast("Your public mailbox link is not available yet.");return}
+ shareMailboxInvite(button,mailboxInvitationOptions(link,"portrait","midnight-mailbox-instagram-story.png"));
+});
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerPageRefresh")?.addEventListener("click",()=>window.location.reload());
