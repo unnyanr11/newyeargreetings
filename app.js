@@ -123,7 +123,14 @@ function openOwnerUtility(kind){
    openLink.href=value||"#";openLink.target="_blank";openLink.rel="noopener noreferrer";
    if(!value){openLink.setAttribute("aria-disabled","true");openLink.addEventListener("click",e=>e.preventDefault())}
    actions.append(copyButton,openLink);
-   card.append(heading,field,actions);
+   if(!privateMode){
+    const instagram=utilityNode("button","button button-quiet","Share on Instagram");instagram.type="button";instagram.disabled=!value;
+    instagram.addEventListener("click",()=>shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link:value,filename:"midnight-mailbox-instagram-story.png",layout:"portrait",shareText:publicMailboxShareText(value)}));
+    const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!value;
+    whatsapp.addEventListener("click",()=>shareWhatsApp(publicMailboxShareText(value)));
+    const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
+    shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
+   }else card.append(heading,field,actions);
    if(privateMode&&!value)card.append(utilityNode("p","owner-link-warning","Your private owner link isn't saved in this browser. Reopen the original private owner link to recover it."));
    if(privateMode&&value)card.append(utilityNode("p","owner-link-warning","Anyone with this link can access your private mailbox. Do not share it publicly."));
    return card;
@@ -137,12 +144,7 @@ function openOwnerUtility(kind){
   const downloadActions=utilityNode("div","mailbox-download-actions");
   for(const format of ["txt","pdf"]){const button=utilityNode("button","button "+(format==="pdf"?"button-gold":"button-quiet"),"Download "+format.toUpperCase());button.type="button";button.addEventListener("click",()=>downloadMailboxLinks(format,publicLink,privateLink));downloadActions.append(button)}
   downloads.append(downloadActions);content.append(downloads);
-  const sharing=utilityNode("section","owner-public-share");
-  sharing.append(utilityNode("p","","Share your public mailbox with a little New Year magic."));
-  const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!publicLink;whatsapp.addEventListener("click",()=>shareWhatsApp(publicMailboxShareText(publicLink)));
-  const instagram=utilityNode("button","button button-quiet","Share Instagram Story");instagram.type="button";instagram.disabled=!publicLink;instagram.addEventListener("click",()=>shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link:publicLink,filename:"midnight-mailbox-instagram-story.png",layout:"portrait",shareText:publicMailboxShareText(publicLink)}));
-  whatsapp.addEventListener("click",()=>shareWhatsAppInvite(publicLink));
-  sharing.append(whatsapp,instagram);content.append(sharing);
+
  }
  modal.hidden=false;modal.setAttribute("aria-hidden","false");document.body.classList.add("owner-utility-open");
  $("ownerUtilityClose")?.focus();
