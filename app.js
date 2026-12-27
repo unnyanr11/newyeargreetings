@@ -216,38 +216,38 @@ async function initMailbox3D(){
   const gold=mat(0xffd28a,.4,.3);
 
   // Circular island: thick, visibly rocky sides with a soft snowy top.
-  add(new THREE.CylinderGeometry(3.22,3.22,.42,72),stoneMats[0],[0,.02,0]);
+  add(new THREE.CylinderGeometry(4.56,4.56,1.26,72),stoneMats[0],[0,-.40,0]);
   for(let i=0;i<64;i++){
-   const a=i/64*Math.PI*2,r=3.17+(i%3)*.025,size=.19+(i%4)*.018;
+   const a=i/64*Math.PI*2,r=4.49+(i%3)*.025,size=.19+(i%4)*.018;
    const rock=add(new THREE.DodecahedronGeometry(1,0),stoneMats[i%stoneMats.length],[Math.cos(a)*r,.015+((i%3)-1)*.025,Math.sin(a)*r]);
    rock.scale.set(size*.95,.16+(i%3)*.018,size*.68);rock.rotation.y=a;rock.rotation.z=(i%4)*.12;
   }
-  add(new THREE.CylinderGeometry(3.25,3.25,.16,72),snow,[0,.265,0]);
-  add(new THREE.CylinderGeometry(3.18,3.22,.035,72),snowShade,[0,.345,0]);
-  const rimSnow=add(new THREE.TorusGeometry(3.18,.085,10,96),snow,[0,.31,0],[Math.PI/2,0,0]);
+  add(new THREE.CylinderGeometry(4.60,4.60,.16,72),snow,[0,.34,0]);
+  add(new THREE.CylinderGeometry(4.49,4.55,.035,72),snowShade,[0,.43,0]);
+  const rimSnow=add(new THREE.TorusGeometry(4.49,.085,10,96),snow,[0,.39,0],[Math.PI/2,0,0]);
   for(let i=0;i<28;i++){
-   const a=i/28*Math.PI*2,r=3.02+(i%3)*.035;
-   const puff=add(new THREE.SphereGeometry(.16+(i%4)*.025,12,8),snow,[Math.cos(a)*r,.34,Math.sin(a)*r]);
+   const a=i/28*Math.PI*2,r=4.27+(i%3)*.035;
+   const puff=add(new THREE.SphereGeometry(.16+(i%4)*.025,12,8),snow,[Math.cos(a)*r,.51,Math.sin(a)*r]);
    puff.scale.set(1.45,.45,.85);
   }
 
   // Curved half-round timber fence across the rear of the island.
   const fencePosts=[];
   for(let i=0;i<=12;i++){
-   const a=Math.PI*i/12,x=2.58*Math.cos(a),z=-2.35*Math.sin(a)-.05;
+   const a=Math.PI*i/12,x=3.65*Math.cos(a),z=-3.32*Math.sin(a)-.05;
    const post=add(new RoundedBoxGeometry(.105,.68,.105),wood,[x,.70,z]);
    add(new THREE.SphereGeometry(.085,10,8),snow,[x,1.06,z]);
    fencePosts.push([x,z]);
   }
   for(const y of [.62,.91]){
-   const pts=[];for(let i=0;i<=40;i++){const a=Math.PI*i/40;pts.push(new THREE.Vector3(2.58*Math.cos(a),y,-2.35*Math.sin(a)-.05))}
+   const pts=[];for(let i=0;i<=40;i++){const a=Math.PI*i/40;pts.push(new THREE.Vector3(3.65*Math.cos(a),y,-3.32*Math.sin(a)-.05))}
    const curve=new THREE.CatmullRomCurve3(pts);
    add(new THREE.TubeGeometry(curve,64,.052,8,false),woodLight,[0,0,0]);
    const snowPts=pts.map(p=>new THREE.Vector3(p.x,p.y+.045,p.z));
    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(snowPts),64,.018,6,false),snow,[0,0,0]);
   }
   for(let i=0;i<12;i++){
-   const a=Math.PI*(i+.5)/12,x=2.58*Math.cos(a),z=-2.35*Math.sin(a)-.05;
+   const a=Math.PI*(i+.5)/12,x=3.65*Math.cos(a),z=-3.32*Math.sin(a)-.05;
    add(new THREE.SphereGeometry(.065,8,6),brass,[x,.76,z]);
   }
 
@@ -273,11 +273,11 @@ async function initMailbox3D(){
     add(new THREE.SphereGeometry(.055+(j%3)*.018,8,6),snow,[x+side*(.2+j*.035),y+.08,z+.035]);
    }
   };
-  makeBareTree(-1.72,-1.22,3.05,0);
-  makeBareTree(-1.05,-1.52,2.62,1);
+  makeBareTree(-2.43,-1.72,3.05,0);
+  makeBareTree(-1.48,-2.15,2.62,1);
 
   // One full snowy evergreen in the front-left corner.
-  const pineX=-2.23,pineZ=.15;
+  const pineX=-3.15,pineZ=.21;
   add(new THREE.CylinderGeometry(.055,.105,1.0,8),bark,[pineX,.84,pineZ]);
   for(const tier of [{y:.86,r:.56,h:.9},{y:1.25,r:.46,h:.82},{y:1.61,r:.34,h:.72}]){
    add(new THREE.ConeGeometry(tier.r,tier.h,10),evergreen,[pineX,tier.y,pineZ]);
@@ -291,15 +291,15 @@ async function initMailbox3D(){
   const makeShrub=(x,z,scale=1)=>{
    for(let i=0;i<9;i++){
     const a=i/9*Math.PI*2,len=(.28+(i%3)*.08)*scale;
-    const start=[x,.38,z],tip=[x+Math.cos(a)*len,.42+(.2+(i%4)*.08)*scale,z+Math.sin(a)*len];
+    const start=[x,.51,z],tip=[x+Math.cos(a)*len,.55+(.2+(i%4)*.08)*scale,z+Math.sin(a)*len];
     between(start,tip,.024,bark);
     add(new THREE.SphereGeometry(.075*scale,8,6),snow,tip);
    }
   };
-  makeShrub(2.3,-.9,.85);makeShrub(-2.8,.8,.62);
+  makeShrub(3.25,-1.27,.85);makeShrub(-3.96,1.13,.62);
 
   // Single vintage street lamp at the right side of the island.
-  const lampX=2.25,lampZ=.48;
+  const lampX=3.18,lampZ=.68;
   add(new THREE.CylinderGeometry(.045,.08,1.72,10),darkMetal,[lampX,1.18,lampZ]);
   add(new THREE.CylinderGeometry(.13,.11,.09,10),darkMetal,[lampX,.39,lampZ]);
   add(new THREE.CylinderGeometry(.09,.045,.11,10),darkMetal,[lampX,2.03,lampZ]);
