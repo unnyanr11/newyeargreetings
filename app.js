@@ -189,7 +189,7 @@ async function initMailbox3D(){
   }
   class RoundedBoxGeometry extends THREE.BoxGeometry{constructor(w,h,d){super(w,h,d,3,3,3)}}
   const scene=new THREE.Scene();scene.background=null;
-  const cameraFov=36,targetY=6.45;
+  const cameraFov=36,targetY=4.15;
   const camera=new THREE.PerspectiveCamera(cameraFov,1,.1,160);
   const fitDistance=()=>{const stageWidth=Math.min(920,window.innerWidth),stageHeight=window.innerWidth<=600?window.innerHeight:Math.min(980,window.innerHeight*.88),aspect=stageWidth/Math.max(1,stageHeight);return Math.max(13.5/(2*Math.tan(cameraFov*Math.PI/360)*.92),4.85/(Math.tan(cameraFov*Math.PI/360)*Math.max(.4,aspect))*1.02)};
   const cameraDistance=fitDistance();
@@ -276,8 +276,8 @@ async function initMailbox3D(){
     add(new THREE.SphereGeometry(.055+(j%3)*.018,8,6),snow,[x+side*(.2+j*.035),y+.08,z+.035]);
    }
   };
-  makeBareTree(-2.43,-1.72,7.2,0);
-  makeBareTree(-1.48,-2.15,6.15,1);
+  makeBareTree(-2.43,-1.72,7.65,0);
+  makeBareTree(-1.48,-2.15,6.7,1);
 
   // One full snowy evergreen in the front-left corner.
   const pineX=-3.15,pineZ=.21;
@@ -313,14 +313,14 @@ async function initMailbox3D(){
   const lampGlow=new THREE.PointLight(0xffbf65,3.4,4.4);lampGlow.position.set(lampX,4.88,lampZ);world.add(lampGlow);
 
   // Tall central wooden pole and forked braces supporting the mailbox high above the island.
-  add(new RoundedBoxGeometry(.25,7.62,.25),wood,[0,4.19,0]);
-  add(new RoundedBoxGeometry(.32,.13,.32),woodDark,[0,8.04,0]);
+  add(new RoundedBoxGeometry(.25,4.95,.25),wood,[0,2.875,0]);
+  add(new RoundedBoxGeometry(.32,.13,.32),woodDark,[0,5.39,0]);
   for(const side of [-1,1]){
-   between([0,7.55,0],[side*.53,8.18,0],.105,wood);
-   add(new RoundedBoxGeometry(.09,.09,.34),woodLight,[side*.32,7.86,0]);
+   between([0,4.91,0],[side*.53,5.53,0],.105,wood);
+   add(new RoundedBoxGeometry(.09,.09,.34),woodLight,[side*.32,5.17,0]);
   }
-  // Raise the complete mailbox housing on the longer post while preserving its true box proportions.
-  const mailboxHousing=new THREE.Group();world.add(mailboxHousing);mailboxHousing.position.y=3.72;activeGroup=mailboxHousing;
+  // Mailbox housing now sits at a balanced height above the island.
+  const mailboxHousing=new THREE.Group();world.add(mailboxHousing);mailboxHousing.position.y=.98;activeGroup=mailboxHousing;
   // Mailbox is a genuinely volumetric chalet box with separate front, back and side boards.
   const boxBottom=4.28,boxTop=5.36,boxMid=(boxBottom+boxTop)/2;
   add(new RoundedBoxGeometry(1.78,1.08,1.10),wood,[0,boxMid,0]);
@@ -470,7 +470,7 @@ async function initMailbox3D(){
     const a=.55+(local%6)*.38,r=1.05+Math.floor(local/6)*.25;
     const landX=Math.cos(a)*r,landZ=.25+Math.sin(a)*r*.75,landY=.415;
     const startX=landX*.10,startZ=.32;
-    g.position.set(startX,13.6+(local%3)*.1,startZ);
+    g.position.set(startX,8.0+(local%3)*.1,startZ);
     g.rotation.set(0,(local%3-.8)*.06,(local%5-2)*.045);g.visible=false;
     g.userData={letterIndex:index,spawnAt:startTime+local*390,started:false,velocityY:0,velocityX:(landX-startX)*.88,velocityZ:(landZ-startZ)*.88,angularVelocityX:-1.35+(local%3)*.08,angularVelocity:(local%5-2)*.5,landed:false,bounces:0,landY,landX,landZ};
     envelopeGroup.add(g);envelopeMeshes.push(g);
