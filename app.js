@@ -190,7 +190,7 @@ async function initMailbox3D(){
   class RoundedBoxGeometry extends THREE.BoxGeometry{constructor(w,h,d){super(w,h,d,3,3,3)}}
   const scene=new THREE.Scene();scene.background=null;
   const camera=new THREE.PerspectiveCamera(36,1,.1,120);
-  const cameraDistance=11.7,targetY=3.0;
+  const cameraDistance=15.0,targetY=3.0;
   camera.position.set(0,5.15,cameraDistance);camera.lookAt(0,targetY,0);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
@@ -421,7 +421,7 @@ async function initMailbox3D(){
    if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
    if(activePointers.size>=2){
     const pts=[...activePointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-    if(pinchStart>0){distance=Math.max(9.2,Math.min(15.5,pinchDistance+(pinchStart-d)*.018));applyView()}
+    if(pinchStart>0){distance=Math.max(12.5,Math.min(19,pinchDistance+(pinchStart-d)*.018));applyView()}
     return;
    }
    if(!drag||drag.id!==e.pointerId)return;
@@ -430,12 +430,12 @@ async function initMailbox3D(){
    applyView();
   };
   const pointerEnd=e=>{activePointers.delete(e.pointerId);if(activePointers.size<2)pinchStart=0;if(drag&&drag.id===e.pointerId){drag=null;mailboxView.classList.remove("is-dragging")}};
-  const wheel=e=>{e.preventDefault();distance=Math.max(9.2,Math.min(15.5,distance+e.deltaY*.008));applyView()};
+  const wheel=e=>{e.preventDefault();distance=Math.max(12.5,Math.min(19,distance+e.deltaY*.008));applyView()};
   mailboxView.addEventListener("wheel",wheel,{passive:false});
   const keyControl=e=>{
    if(e.key==="ArrowLeft")yaw-=.18;else if(e.key==="ArrowRight")yaw+=.18;
    else if(e.key==="ArrowUp")pitch=Math.min(.24,pitch+.06);else if(e.key==="ArrowDown")pitch=Math.max(-.20,pitch-.06);
-   else if(e.key==="+"||e.key==="=")distance=Math.max(9.2,distance-.5);else if(e.key==="-")distance=Math.min(15.5,distance+.5);else return;
+   else if(e.key==="+"||e.key==="=")distance=Math.max(9.2,distance-.5);else if(e.key==="-")distance=Math.min(19,distance+.5);else return;
    applyView();
   };
   mailboxView.addEventListener("keydown",keyControl);mailboxView.tabIndex=0;
