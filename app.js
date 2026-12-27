@@ -307,12 +307,28 @@ function renderMailboxScene(total){
  ground.replaceChildren();
  host.classList.toggle("has-mail",n>0);
  if(countLabel){countLabel.hidden=n===0;countLabel.textContent=n+" "+(n===1?"letter received":"letters received");}
- if(n===0){caption.textContent="Your mailbox is waiting for its first letter.";if(mailbox3d)mailbox3d.setLetters(0);return;}
- caption.textContent=n===1?"A letter has arrived. Tap its envelope to open it after the reveal.":"Your letters are arriving. Tap any envelope after the reveal to read it.";
+ if(n===0){caption.textContent="Your mailbox is waiting for its first letter.";if(mailbox3d)mailbox3d.setLetters(0);renderFallbackLetters(0);return}
+ caption.textContent=n===1?"A letter has arrived. It will open when the reveal begins.":"Your letters are arriving. They will open when the reveal begins.";
  if(mailbox3d)mailbox3d.setLetters(n,0,ownerMessages);
- host.setAttribute("aria-label",n+" "+(n===1?"letter":"letters")+" received. Individual 3D envelopes are waiting below the mailbox.");
+ renderFallbackLetters(n);
+ host.setAttribute("aria-label",n+" "+(n===1?"letter":"letters")+" received. Individual envelopes are falling toward the snow.");
 }
-function renderOwnerMessages(messages,updateScene=true){
+function renderFallbackLetters(total){
+ const ground=$("ownerMailGround"),fallback=$("ownerThreeScene")?.classList.contains("three-fallback");
+ if(!ground||!fallback)return;
+ ground.replaceChildren();
+ const n=Math.max(0,Math.floor(Number(total)||0)),visible=Math.min(n,24);
+ for(let index=0;index<visible;index++){
+  const letter=document.createElement("button");
+  letter.type="button";letter.className="falling-mail";letter.disabled=!ownerReleased;
+  letter.setAttribute("aria-label","Letter "+(index+1)+(ownerReleased?" — open letter":" — sealed until reveal"));
+  letter.style.setProperty("--fall-delay",(index*1.35)+"s");
+  letter.style.setProperty("--land-x",(((index%5)-2)*44)+"px");
+  letter.style.setProperty("--land-y",(190+Math.floor(index/5)*8)+"px");
+  letter.style.setProperty("--land-rotate",((index%7-3)*8)+"deg");
+  letter.addEventListener("click",()=>{if(ownerReleased)openFallingLetter(index)});
+  ground.append(letter);
+ }function renderOwnerMessages(messages,updateScene=true){
  ownerMessages=Array.isArray(messages)?messages:[];
  if(updateScene&&mailbox3d)mailbox3d.setLetters(ownerMessages.length,0,ownerMessages);
  const host=$("ownerRevealedMessages");if(!host)return;
@@ -374,6 +390,7 @@ async function openFallingLetter(index=0){
    $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
    messages=Array.isArray(d.messages)?d.messages:[];
    ownerMessages=messages;
+   renderFallbackLetters(messages.length);
    renderOwnerMessages(messages,false);
    mailbox3d?.setLetters(messages.length,0,messages);
   }
@@ -450,6 +467,7 @@ async function openOwner(id,initialData=null){
    const clockCheck=await verifyClockForRelease();
    if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
    ownerReleased=true;
+   renderFallbackLetters(d.messageCount);
    
    $("ownerStatus").textContent="Your messages are revealed.";
    $("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);
@@ -539,6 +557,7 @@ async function copy(id){try{await navigator.clipboard.writeText($(id).value);toa
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
+$("ownerPageRefresh")?.addEventListener("click",()=>window.location.reload());
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentPage==="my-mailbox"&&!ownerReleased&&releaseTimer===null)refreshOwnerMailbox()});
 $("ownerScrollDown")?.addEventListener("click",()=>{const target=$("ownerStatsRow");if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})});
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
@@ -914,6 +933,7 @@ async function initMailbox3D(){
   threeHost.dataset.initError=String(error?.message||error);
   threeHost.classList.add("three-fallback");
   mailboxView.dataset.sceneFallback="true";
+  renderFallbackLetters(Number($("ownerMessageTotal")?.textContent||0));
   if(!mailboxView.dataset.fallbackControls){
    mailboxView.dataset.fallbackControls="ready";
    let fallbackDrag=null,fallbackYaw=0,fallbackPitch=0;
