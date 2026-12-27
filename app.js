@@ -62,6 +62,52 @@ function mmDrawRibbon(ctx,cx,cy,w,h,color){
  mmRoundRect(ctx,cx-w/2,cy-h/2,w,h,h/2);ctx.fill();ctx.shadowBlur=0;
  ctx.fillStyle="#10213a";ctx.font="bold "+Math.round(h*.42)+"px Arial,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("YOU’RE INVITED",cx,cy+1);ctx.restore();
 }
+const SHARE_IMAGE_CACHE_DB="midnight-mail-share-images-v1";
+const SHARE_IMAGE_CACHE_STORE="images";
+const shareImageMemoryCache=new Map();
+function shareImageCacheKey(o){
+ const format=o.format==="square"||o.layout==="square"?"square":"portrait";
+ const style=["classic","rose","midnight","emerald","lavender","sunset"].includes(o.letterStyle)?o.letterStyle:"classic";
+ return [format,style,o.link||"",o.title||"",o.body||"",o.eyebrow||"",o.message||"",o.sender||""].join("|");
+}
+function openShareImageCache(){
+ return new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(new Error("Browser image storage unavailable."));return}
+  const request=indexedDB.open(SHARE_IMAGE_CACHE_DB,1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(SHARE_IMAGE_CACHE_STORE))db.createObjectStore(SHARE_IMAGE_CACHE_STORE)};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error("Could not open browser image storage."));
+ });
+}
+async function getCachedShareImage(o){
+ const key=shareImageCacheKey(o);
+ if(shareImageMemoryCache.has(key))return shareImageMemoryCache.get(key);
+ try{
+  const db=await openShareImageCache();
+  const blob=await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SHARE_IMAGE_CACHE_STORE,"readonly"),request=tx.objectStore(SHARE_IMAGE_CACHE_STORE).get(key);
+   request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+  });db.close();
+  if(!blob)return null;
+  const file=new File([blob],o.filename||"midnight-mail.png",{type:"image/png"});
+  shareImageMemoryCache.set(key,file);return file;
+ }catch{return null}
+}
+async function cacheShareImage(o,file){
+ const key=shareImageCacheKey(o);shareImageMemoryCache.set(key,file);
+ try{
+  const db=await openShareImageCache();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SHARE_IMAGE_CACHE_STORE,"readwrite");
+   tx.objectStore(SHARE_IMAGE_CACHE_STORE).put(file.slice(0,file.size,"image/png"),key);
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Image cache write aborted."));
+  });db.close();
+ }catch{/* Keep the image in memory for this page session if persistent storage is unavailable. */}
+}
+async function getOrCreateShareImage(o){
+ const cached=await getCachedShareImage(o);if(cached)return cached;
+ const file=await makeStoryFile(o);await cacheShareImage(o,file);return file;
+}
 async function makeStoryFile(o){
  const square=o.format==="square"||o.layout==="square",width=1080,height=square?1080:1920;
  const palette=["classic","rose","midnight","emerald","lavender","sunset"].includes(o.letterStyle)?o.letterStyle:"classic";
@@ -287,11 +333,11 @@ async function openOwnerUtility(kind){
      whatsapp:mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png")
     };
     instagram.addEventListener("click",()=>runShareButton(instagram,async()=>{
-     const file=await makeStoryFile(shareOptions.instagram);
+     const file=await getOrCreateShareImage(shareOptions.instagram);
      await sharePreparedStoryFile(instagram,file,shareOptions.instagram);
     },"Preparing image…"));
     whatsapp.addEventListener("click",()=>runShareButton(whatsapp,async()=>{
-     const file=await makeStoryFile(shareOptions.whatsapp);
+     const file=await getOrCreateShareImage(shareOptions.whatsapp);
      await sharePreparedStoryFile(whatsapp,file,shareOptions.whatsapp);
     },"Preparing image…"));
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
