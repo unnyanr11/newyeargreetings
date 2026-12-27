@@ -13,7 +13,13 @@ function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt
 function countdown(iso,id){clearInterval(timer);const el=$(id);if(!el)return;const tick=()=>{const n=Math.max(0,Math.floor((new Date(iso)-Date.now())/1000));if(!n){el.textContent="The reveal time has arrived.";clearInterval(timer);return}el.textContent=Math.floor(n/86400)+"d "+Math.floor(n%86400/3600)+"h "+Math.floor(n%3600/60)+"m "+n%60+"s"};tick();timer=setInterval(tick,1000)}
 function count(n,owner=false){const v=Number(n??0),a=$(owner?"ownerMessageTotal":"messageTotal"),b=$(owner?"ownerMessageLabel":"messageTotalLabel");if(a)a.textContent=v.toLocaleString();if(b)b.textContent=v===1?"message received":"messages received"}
 function showOnly(which){const main=$("main"),head=document.querySelector(".site-header"),foot=document.querySelector(".site-footer"),owner=$("ownerScreen"),recipient=$("recipientScreen"),letter=$("letterScreen");clearInterval(timer);document.body.classList.remove("owner-mode","recipient-mode");if(owner)owner.hidden=which!=="my-mailbox";if(recipient)recipient.hidden=which!=="mailbox";if(letter)letter.hidden=which!=="letter";if(head)head.hidden=which==="mailbox";if(foot)foot.hidden=which==="mailbox";if(main)main.hidden=which==="mailbox";if(main){const how=$("how"),hero=$("home"),closing=document.querySelector(".closing-section");if(how)how.hidden=which!=="how";if(hero)hero.hidden=which==="how";if(closing)closing.hidden=which==="how"}if(which==="my-mailbox")document.body.classList.add("owner-mode");if(which==="mailbox")document.body.classList.add("recipient-mode");document.body.dataset.page=which;currentPage=which}
-function navigate(path,replace=false){if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);route()}
+const SESSION_KEY="mm-last-session-v1";
+let sessionSaveTimer=null;
+function readLastSession(){try{const value=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");return value&&typeof value.path==="string"?value:null}catch{return null}}
+function saveLastSession(scrollY=window.scrollY){try{localStorage.setItem(SESSION_KEY,JSON.stringify({path:location.pathname+location.search+location.hash,scrollY:Number.isFinite(scrollY)?scrollY:0,updatedAt:Date.now()}))}catch{}}
+function scheduleSessionSave(){clearTimeout(sessionSaveTimer);sessionSaveTimer=setTimeout(()=>saveLastSession(),180)}
+function validSavedPath(path){if(typeof path!=="string"||!path.startsWith("/")||path.startsWith("//"))return false;return path==="/"||path==="/create"||path==="/how"||path==="/dashboard"||path==="/my-mailbox"||/^\\/mailbox\\/[A-Za-z0-9_-]{32}(?:\\?.*)?$/.test(path)||/^\\/letter\\/[A-Za-z0-9_-]{32}$/.test(path)||/^\\/my-mailbox\\/[A-Za-z0-9_-]{40,50}$/.test(path)}
+function navigate(path,replace=false){if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);saveLastSession(0);route()}
 function showCreate(){navigate("/create")}
 async function createMailbox(){const form=$("mailboxForm"),error=$("formError"),btn=form?.querySelector('[type="submit"]'),cancel=$("cancelCreator");if(!form||btn?.disabled)return;error.textContent="";const original=btn?.textContent||"Create mailbox →";if(btn){btn.disabled=true;btn.classList.add("is-loading");btn.setAttribute("aria-busy","true");btn.textContent="Creating mailbox…"}if(cancel)cancel.disabled=true;try{const data=await api("/mailboxes",{method:"POST",body:JSON.stringify({ownerName:$("ownerName").value.trim(),timeZone:zone,browserId:browserId()})});pendingMailboxId=data.id;mailboxId=data.id;set(OWNER_KEY,data.id);if(data.ownerToken)set(OWNER_TOKEN_KEY,data.ownerToken);else throw Error("Mailbox created, but the private owner link was not returned. Please contact support before closing this window.");const pub=urlFor(data.id),priv=ownerUrl(data.ownerToken);$("shareUrl").value=pub;$("shareOwnerUrl").value=priv;$("whatsappShare").href="https://wa.me/?text="+encodeURIComponent("Leave me a New Year message: "+pub);form.hidden=true;$("shareResult").hidden=false;$("creatorTitle").textContent="Your mailbox is ready!";document.querySelector(".dialog-intro")?.setAttribute("hidden","");if(socialPopupState().welcomeDismissed)setTimeout(()=>showGlobalFriendsPopup("created"),450);}catch(e){error.textContent=e.message}finally{if(btn){btn.disabled=false;btn.classList.remove("is-loading");btn.removeAttribute("aria-busy");btn.textContent=original}if(cancel)cancel.disabled=false}}
 
@@ -303,4 +309,20 @@ $("shareWishesInstagram").addEventListener("click",async()=>{
   else{const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="midnight-mail-2027-story.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Story image saved. Upload it to Instagram Stories.");}
  }catch(e){if(e.name!=="AbortError")toast("Could not open sharing. Try again.");}
 });
-window.addEventListener("popstate",route);route();
+window.addEventListener("scroll",scheduleSessionSave,{passive:true});
+window.addEventListener("pagehide",()=>saveLastSession());
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveLastSession()});
+window.addEventListener("popstate",()=>{saveLastSession();route()});
+async function startWithSavedSession(){
+ const saved=readLastSession();
+ let restoreY=0;
+ if(location.pathname==="/"&&saved&&validSavedPath(saved.path)&&saved.path!=="/"){
+  history.replaceState({}, "",saved.path);restoreY=Math.max(0,Number(saved.scrollY)||0);
+ }else if(saved&&saved.path===location.pathname+location.search+location.hash){
+  restoreY=Math.max(0,Number(saved.scrollY)||0);
+ }
+ await route();
+ saveLastSession(restoreY);
+ if(restoreY)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"instant"})));
+}
+startWithSavedSession();
