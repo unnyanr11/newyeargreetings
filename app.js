@@ -255,7 +255,7 @@ function openOwnerUtility(kind){
  }else{
   title.textContent="My Links";
   content.append(utilityNode("p","owner-utility-intro","Your public link is for sharing. Keep your private owner link secret."));
-  const token=get(OWNER_TOKEN_KEY),publicLink=mailboxId?urlFor(mailboxId):"",privateLink=token?ownerUrl(token):"";
+  const token=get(OWNER_TOKEN_KEY),savedMailboxId=mailboxId||get(OWNER_KEY),publicLink=savedMailboxId?urlFor(savedMailboxId):"",privateLink=token?ownerUrl(token):"";
   const makeLinkCard=(label,description,value,privateMode)=>{
    const card=utilityNode("section","owner-link-entry");
    const heading=utilityNode("div","owner-link-entry-heading");
