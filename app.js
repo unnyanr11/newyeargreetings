@@ -191,7 +191,7 @@ async function initMailbox3D(){
   const scene=new THREE.Scene();scene.background=null;
   const cameraFov=36,targetY=6.45;
   const camera=new THREE.PerspectiveCamera(cameraFov,1,.1,160);
-  const fitDistance=()=>Math.max(13.5/(2*Math.tan(cameraFov*Math.PI/360)*.92),4.85/(Math.tan(cameraFov*Math.PI/360)*Math.max(.4,threeHost.clientWidth/Math.max(1,threeHost.clientHeight)))*1.08);
+  const fitDistance=()=>{const stageWidth=Math.min(920,window.innerWidth),stageHeight=window.innerWidth<=600?window.innerHeight:Math.min(980,window.innerHeight*.88),aspect=stageWidth/Math.max(1,stageHeight);return Math.max(13.5/(2*Math.tan(cameraFov*Math.PI/360)*.92),4.85/(Math.tan(cameraFov*Math.PI/360)*Math.max(.4,aspect))*1.02)};
   const cameraDistance=fitDistance();
   camera.position.set(0,targetY+2.35,cameraDistance);camera.lookAt(0,targetY,0);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"high-performance"});
