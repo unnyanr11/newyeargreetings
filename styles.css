@@ -655,3 +655,9 @@ body.owner-utility-open{overflow:hidden}
  .owner-link-entry{padding:12px}
  .owner-link-entry-actions .button{padding:10px 8px;font-size:10px}
 }
+
+.mailbox-downloads{margin-top:17px;padding:14px;border:1px solid #d8b77a55;border-radius:14px;background:rgba(245,220,177,.07);text-align:left}
+.mailbox-downloads>p{margin:0 0 10px;color:inherit;font-size:12px;font-weight:700}
+.mailbox-download-actions{display:flex;gap:9px}
+.mailbox-download-actions .button{flex:1;min-width:0;justify-content:center;padding:11px 10px;font-size:11px}
+@media(max-width:600px){.mailbox-downloads{padding:12px}.mailbox-download-actions{gap:7px}.mailbox-download-actions .button{font-size:10px;padding:10px 7px}}
