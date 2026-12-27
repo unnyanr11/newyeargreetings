@@ -110,6 +110,95 @@ function openOwnerUtility(kind){
 }
 
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
+
+// Internet-verified visitor clock. Date.now() is sampled only for comparison;
+// all countdown decisions use the server time advanced by performance.now().
+const TRUSTED_CLOCK_KEY="mm-trusted-clock-v1";
+let trustedClock=null,clockSyncInFlight=null,visitorCelebrationTimer=null,fireworksFrame=0,fireworksResize=null;
+function trustedNow(){if(!trustedClock)throw new Error("Internet time has not been verified.");return trustedClock.serverAtAnchor+(performance.now()-trustedClock.perfAnchor)}
+function formatClockSkew(ms){const seconds=Math.round(Math.abs(ms)/1000);return seconds<1?"less than a second":seconds+" second"+(seconds===1?"":"s")}
+async function syncTrustedClock(){
+ if(clockSyncInFlight)return clockSyncInFlight;
+ clockSyncInFlight=(async()=>{
+  const perfStart=performance.now(),deviceStart=Date.now();
+  const response=await fetch("/api/time.js?nonce="+encodeURIComponent(crypto.randomUUID()),{method:"GET",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
+  const perfEnd=performance.now(),deviceEnd=Date.now();
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok||!Number.isFinite(payload?.serverTime))throw new Error("Internet time could not be verified from the website server.");
+  const rtt=Math.max(0,perfEnd-perfStart);
+  const serverAtEnd=payload.serverTime+rtt/2;
+  const deviceAtEnd=deviceEnd;
+  const skew=serverAtEnd-deviceAtEnd;
+  trustedClock={serverAtAnchor:serverAtEnd,perfAnchor:perfEnd,verifiedAt:perfEnd,skew,rtt};
+  try{localStorage.setItem(TRUSTED_CLOCK_KEY,JSON.stringify({verifiedAt:Date.now(),skew,rtt}))}catch{}
+  if(Math.abs(skew)>2000)toast("Your device clock differs from internet time by "+formatClockSkew(skew)+". Midnight Mail is using verified internet time.");
+  scheduleVisitorNewYear();
+  return trustedClock;
+ })().finally(()=>{clockSyncInFlight=null});
+ return clockSyncInFlight;
+}
+function zonedParts(epoch, timeZone){
+ const parts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(epoch));
+ return Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,Number(p.value)]));
+}
+function localMidnightUtc(year,month,day,timeZone){
+ const target=Date.UTC(year,month-1,day);let guess=target;
+ for(let i=0;i<6;i++){const p=zonedParts(guess,timeZone),shown=Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second),next=guess+(target-shown);if(next===guess)break;guess=next}
+ return guess;
+}
+function scheduleVisitorNewYear(){
+ clearTimeout(visitorCelebrationTimer);
+ if(!trustedClock)return;
+ const now=trustedNow(),p=zonedParts(now,zone),target=localMidnightUtc(2027,1,1,zone),seenKey="mm-visitor-new-year-2027:"+zone;
+ let seen=false;try{seen=localStorage.getItem(seenKey)==="1"}catch{}
+ if(seen)return;
+ if(now>=target&&now<target+86400000){launchVisitorCelebration(seenKey);return}
+ if(now<target){
+  visitorCelebrationTimer=setTimeout(()=>{if(!trustedClock)return;const current=trustedNow();if(current>=target)launchVisitorCelebration(seenKey);else scheduleVisitorNewYear()},Math.min(target-now,2147480000));
+ }
+}
+function launchVisitorCelebration(seenKey){
+ if(!trustedClock)return;
+ try{localStorage.setItem(seenKey,"1")}catch{}
+ const overlay=$("visitorNewYearCelebration"),canvas=$("visitorFireworksCanvas"),close=$("visitorCelebrationClose");
+ if(!overlay||!canvas)return;
+ overlay.hidden=false;document.body.classList.add("visitor-celebrating");
+ close?.focus();
+ const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)return;
+ let width=0,height=0,dpr=1,particles=[],rockets=[],lastLaunch=0,lastFrame=0,elapsed=0,stopped=false;
+ const resize=()=>{const rect=overlay.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,1.5);width=rect.width;height=rect.height;canvas.width=Math.max(1,Math.floor(width*dpr));canvas.height=Math.max(1,Math.floor(height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)};
+ const explode=(x,y,hue)=>{const count=88+Math.floor(Math.random()*54),power=2.1+Math.random()*2.8;for(let i=0;i<count;i++){const angle=Math.PI*2*i/count+(Math.random()-.5)*.09,speed=power*(.35+Math.random()*.85);particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1,decay:.006+Math.random()*.008,size:1+Math.random()*2.1,hue:hue+Math.random()*38,twinkle:Math.random()})}};
+ const launch=()=>{const x=width*(.08+Math.random()*.84),targetY=height*(.12+Math.random()*.48),hue=Math.floor(Math.random()*360);rockets.push({x,y:height+8,targetY,vx:(Math.random()-.5)*1.1,vy:-(7+Math.random()*3),hue})};
+ const draw=now=>{
+  if(stopped||overlay.hidden)return;
+  fireworksFrame=requestAnimationFrame(draw);
+  const dt=Math.min(2,(now-(lastFrame||now))/16.67);lastFrame=now;elapsed+=dt;
+  ctx.clearRect(0,0,width,height);
+  const launchGap=elapsed<1100?7:elapsed<2600?11:elapsed<5200?17:25;
+  if(now-lastLaunch>launchGap*16){lastLaunch=now;launch();if(Math.random()>.24)launch()}
+  for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=.045*dt;ctx.beginPath();ctx.fillStyle="hsla("+r.hue+",100%,75%,.95)";ctx.shadowBlur=14;ctx.shadowColor="hsl("+r.hue+",100%,65%)";ctx.arc(r.x,r.y,2.2,0,Math.PI*2);ctx.fill();if(r.y<=r.targetY||r.vy>=-1){explode(r.x,r.y,r.hue);rockets.splice(i,1)}}
+  ctx.shadowBlur=0;
+  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.985,dt);p.vy=p.vy*Math.pow(.985,dt)+.035*dt;p.life-=p.decay*dt;if(p.life<=0){particles.splice(i,1);continue}const alpha=Math.max(0,p.life)*(p.twinkle>.82&&Math.random()>.65?.35:1);ctx.globalAlpha=alpha;ctx.fillStyle="hsl("+p.hue+",100%,"+(58+p.life*28)+"%)";ctx.shadowBlur=5;ctx.shadowColor="hsl("+p.hue+",100%,65%)";ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+  if(particles.length>1900)particles.splice(0,particles.length-1900);
+ };
+ const stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(fireworksFrame);window.removeEventListener("resize",resize);close?.removeEventListener("click",stop);overlay.removeEventListener("click",onBackdrop);document.removeEventListener("keydown",onKey);overlay.hidden=true;document.body.classList.remove("visitor-celebrating")};
+ const onBackdrop=e=>{if(e.target===overlay)stop()};
+ const onKey=e=>{if(e.key==="Escape"&&!overlay.hidden)stop()};
+ close?.addEventListener("click",stop);overlay.addEventListener("click",onBackdrop);document.addEventListener("keydown",onKey);window.addEventListener("resize",resize,{passive:true});resize();fireworksFrame=requestAnimationFrame(draw);
+}
+let trustedClockRetryTimer=null,trustedClockRefreshTimer=null;
+async function initializeTrustedClock(){
+ const refresh=()=>syncTrustedClock().catch(()=>{});
+ try{await syncTrustedClock()}
+ catch(error){
+  toast("Verifying internet time… New Year celebrations will wait until time is verified.");
+  trustedClockRetryTimer=setInterval(async()=>{try{await syncTrustedClock();clearInterval(trustedClockRetryTimer);trustedClockRetryTimer=null}catch{}},15000);
+ }
+ if(!trustedClockRefreshTimer)trustedClockRefreshTimer=setInterval(refresh,60000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh()});
+}
+
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
 function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt:data.releaseAt,messageCount:data.messageCount,released:false};sessionStorage.setItem("mm:"+key,JSON.stringify({at:Date.now(),data:safe}))}catch{}}
 function count(n,owner=false){const v=Number(n??0),a=$(owner?"ownerMessageTotal":"messageTotal"),b=$(owner?"ownerMessageLabel":"messageTotalLabel");if(a)a.textContent=v.toLocaleString();if(b)b.textContent=v===1?"message received":"messages received"}
@@ -837,4 +926,5 @@ async function startWithSavedSession(){
  saveLastSession(restoreY);
  if(restoreY)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"instant"})));
 }
+initializeTrustedClock();
 startWithSavedSession();
