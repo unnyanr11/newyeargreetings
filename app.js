@@ -109,7 +109,7 @@ function openOwnerUtility(kind){
  $("ownerUtilityClose")?.focus();
 }
 
-async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
+async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,"x-device-time":String(Date.now()),...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
 
 // Internet-verified visitor clock. Date.now() is sampled only for comparison;
 // all countdown decisions use the server time advanced by performance.now().
