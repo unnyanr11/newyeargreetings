@@ -375,9 +375,10 @@ function renderFallbackLetters(total){
   letter.style.setProperty("--land-x",((Math.random()-.5)*Math.min(360,ground.clientWidth*.78))+"px");
   letter.style.setProperty("--land-y",(170+Math.random()*100)+"px");
   letter.style.setProperty("--land-rotate",((Math.random()-.5)*38)+"deg");
-  const alreadyOpened=!!ownerMessages[index]?.opened_at;letter.disabled=!ownerReleased||alreadyOpened;
-  if(alreadyOpened)letter.setAttribute("aria-label","Letter "+(index+1)+" — already opened");
-  letter.addEventListener("click",()=>{if(ownerReleased&&!alreadyOpened)openFallingLetter(index);else if(alreadyOpened)toast("This letter has already been opened.")});
+  const record=ownerMessages[index],alreadyOpened=!!record?.opened_at,canResume=alreadyOpened&&!!getOpenedLetterCache(record.id);
+  letter.disabled=!ownerReleased||(alreadyOpened&&!canResume);
+  if(alreadyOpened)letter.setAttribute("aria-label","Letter "+(index+1)+(canResume?" — continue reading":" — already opened"));
+  letter.addEventListener("click",()=>{if(ownerReleased&&(!alreadyOpened||canResume))openFallingLetter(index);else if(alreadyOpened)toast("This letter has already been opened.")});
   ground.append(letter);
  }
 }
@@ -403,7 +404,8 @@ function renderOwnerMessages(messages,updateScene=true){
   const title=document.createElement("h3");title.textContent=m.sender_name||"A friend";
   const status=document.createElement("p");status.className="owner-letter-status";status.textContent=m.opened_at?"Already opened — this letter cannot be opened again.":"A sealed wish, waiting for its one-time opening.";
   const actions=document.createElement("div");actions.className="message-owner-actions";
-  const open=document.createElement("button");open.type="button";open.className="button "+(m.opened_at?"button-quiet":"button-gold");open.textContent=m.opened_at?"Already opened":"Open letter";open.disabled=!ownerReleased||!!m.opened_at;
+  const canResume=!!m.opened_at&&!!getOpenedLetterCache(m.id);
+  const open=document.createElement("button");open.type="button";open.className="button "+(m.opened_at?"button-quiet":"button-gold");open.textContent=m.opened_at?(canResume?"Continue reading":"Already opened"):"Open letter";open.disabled=!ownerReleased||(!!m.opened_at&&!canResume);
   open.addEventListener("click",()=>openFallingLetter(i));
   actions.append(open);card.append(title,status,actions);host.append(card);
  });
@@ -1003,14 +1005,17 @@ async function initMailbox3D(){
     letterPageControl.querySelector(".envelope-page-next").disabled=letterPage>=Math.ceil(totalLetters/pageSize)-1;
     letterPageControl.hidden=totalLetters===0;
     const list=letterPageControl.querySelector(".envelope-access-list");list.replaceChildren();
-    for(let k=0;k<count;k++){const b=document.createElement("button");b.type="button";b.className="envelope-access-button";b.textContent="Letter "+(first+k+1);b.setAttribute("aria-label","Open letter "+(first+k+1));b.disabled=!ownerReleased;b.addEventListener("click",()=>openFallingLetter(first+k));list.append(b)}
+    for(let k=0;k<count;k++){
+     const record=letterRecords[first+k],opened=!!record?.opened_at,canResume=opened&&!!getOpenedLetterCache(record.id);
+     const b=document.createElement("button");b.type="button";b.className="envelope-access-button";b.textContent=opened?(canResume?"Continue "+(first+k+1):"Opened "+(first+k+1)):"Letter "+(first+k+1);b.setAttribute("aria-label","Open letter "+(first+k+1));b.disabled=!ownerReleased||(opened&&!canResume);b.addEventListener("click",()=>openFallingLetter(first+k));list.append(b)
+    }
    }
   };
   const pickEnvelope=e=>{
    if(!envelopeMeshes.length)return;
    const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
    raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(envelopeMeshes,true)[0];
-   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx)){if(obj.userData.opened)toast("This letter has already been opened.");else openFallingLetter(idx)}}
+   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx)){const record=ownerMessages[idx],canResume=!!record?.opened_at&&!!getOpenedLetterCache(record.id);if(obj.userData.opened&&!canResume)toast("This letter has already been opened.");else openFallingLetter(idx)}}
   };
   renderer.domElement.addEventListener("click",pickEnvelope);
 
