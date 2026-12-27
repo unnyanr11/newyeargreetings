@@ -185,170 +185,294 @@ async function initMailbox3D(){
   try{THREE=await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js")}
   catch(primaryImportError){
    try{THREE=await import("https://unpkg.com/three@0.170.0/build/three.module.js")}
-   catch(backupImportError){throw new Error("The 3D engine could not load from either CDN: "+(backupImportError?.message||primaryImportError?.message||"network error"))}
+   catch(backupImportError){throw new Error("3D engine load failed: "+(backupImportError?.message||primaryImportError?.message||"network error"))}
   }
-  class RoundedBoxGeometry extends THREE.BoxGeometry{constructor(width,height,depth){super(width,height,depth,4,4,4)}}
+  class RoundedBoxGeometry extends THREE.BoxGeometry{constructor(w,h,d){super(w,h,d,3,3,3)}}
   const scene=new THREE.Scene();scene.background=null;
-  const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,2.7,8.6);camera.lookAt(0,1.75,0);
-  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.45));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.domElement.setAttribute("aria-hidden","true");threeHost.replaceChildren(renderer.domElement);
-  const hemi=new THREE.HemisphereLight(0xdceaff,0x59432f,2.0);scene.add(hemi);
-  const key=new THREE.DirectionalLight(0xffdfb0,3.2);key.position.set(-3,7,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-6;key.shadow.camera.right=6;key.shadow.camera.top=7;key.shadow.camera.bottom=-2;key.shadow.bias=-.0004;scene.add(key);
-  const rim=new THREE.DirectionalLight(0x8fb9ff,1.8);rim.position.set(4,3,-4);scene.add(rim);
-  const wood=new THREE.MeshStandardMaterial({color:0x96633f,roughness:.78});
-  const red=new THREE.MeshStandardMaterial({color:0xc94e50,roughness:.38,metalness:.12});
-  const roofMat=new THREE.MeshStandardMaterial({color:0xf18b78,roughness:.35,metalness:.1});
-  const dark=new THREE.MeshStandardMaterial({color:0x43232c,roughness:.5});
-  const gold=new THREE.MeshStandardMaterial({color:0xe8b65f,roughness:.45,metalness:.2});
-  const snow=new THREE.MeshStandardMaterial({color:0xe5edf0,roughness:.92});
-  const chaletWood=new THREE.MeshStandardMaterial({color:0x80502f,roughness:.78});
-  const chaletWoodLight=new THREE.MeshStandardMaterial({color:0xa66b3d,roughness:.72});
-  const chaletWoodDark=new THREE.MeshStandardMaterial({color:0x593925,roughness:.86});
-  const chaletTrim=new THREE.MeshStandardMaterial({color:0xd6a65f,roughness:.48,metalness:.16});
-  const chaletRoofMat=new THREE.MeshStandardMaterial({color:0x493b39,roughness:.86});
-  const snowRoof=new THREE.MeshStandardMaterial({color:0xf1f5f4,roughness:.95});
-  const redFlag=new THREE.MeshStandardMaterial({color:0xb94e43,roughness:.45});
-  const chaletParts=new THREE.Group();chaletParts.name="Alpine chalet mailbox — complete 360 model";scene.add(chaletParts);
-  const addPart=(geometry,material,position,rotation)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...position);if(rotation)mesh.rotation.set(...rotation);mesh.castShadow=true;mesh.receiveShadow=true;chaletParts.add(mesh);return mesh};
+  const camera=new THREE.PerspectiveCamera(36,1,.1,120);
+  const cameraDistance=11.7,targetY=3.0;
+  camera.position.set(0,5.15,cameraDistance);camera.lookAt(0,targetY,0);
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"high-performance"});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.22;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.domElement.setAttribute("aria-hidden","true");
+  threeHost.replaceChildren(renderer.domElement);
+  const hemi=new THREE.HemisphereLight(0xdceaff,0x463322,1.85);scene.add(hemi);
+  const key=new THREE.DirectionalLight(0xffdfb3,3.15);key.position.set(-4,8,6);key.castShadow=true;
+  key.shadow.mapSize.set(1536,1536);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=8;key.shadow.camera.bottom=-3;key.shadow.bias=-.00035;scene.add(key);
+  const rim=new THREE.DirectionalLight(0x8dbdff,1.4);rim.position.set(4,5,-5);scene.add(rim);
+  const world=new THREE.Group();world.name="Complete rotating winter diorama";scene.add(world);
+  const add=(geo,mat,pos,rot,parent=world)=>{const m=new THREE.Mesh(geo,mat);m.position.set(pos[0],pos[1],pos[2]);if(rot)m.rotation.set(rot[0],rot[1],rot[2]);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+  const between=(a,b,r,mat,parent=world)=>{const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va),len=dir.length();const m=add(new THREE.CylinderGeometry(r*.68,r,len,7),mat,[(va.x+vb.x)/2,(va.y+vb.y)/2,(va.z+vb.z)/2],null,parent);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return m};
+  const mat=(color,roughness=.8,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  const wood=mat(0x80502f,.82),woodLight=mat(0xa66b3d,.76),woodDark=mat(0x503321,.9),woodEdge=mat(0x623e28,.86);
+  const brass=mat(0xd6a65f,.46,.18),roofWood=mat(0x49372e,.88),snow=mat(0xf0f4f0,.96),snowShade=mat(0xdce8ed,.92);
+  const evergreen=mat(0x173c34,1),bark=mat(0x62432e,1),stoneMats=[mat(0x4d4a45,1),mat(0x655b50,1),mat(0x777065,1),mat(0x393d40,1)];
+  const lanternGlass=new THREE.MeshStandardMaterial({color:0xffd17a,emissive:0xffa52f,emissiveIntensity:2.5,roughness:.22});
+  const darkMetal=mat(0x292c2c,.48,.5),redFlag=mat(0xb93e32,.55);
+  const gold=mat(0xffd28a,.4,.3);
 
-  // The post and saddle bracket physically carry the mailbox above the snowy island.
-  addPart(new RoundedBoxGeometry(.22,2.72,.22,4,.045),wood,[0,1.34,0]);
-  addPart(new RoundedBoxGeometry(.48,.16,.38,4,.035),chaletTrim,[0,2.56,0]);
-  for(const side of [-1,1]){
-   const brace=addPart(new RoundedBoxGeometry(.68,.105,.14,4,.025),wood,[side*.28,2.72,0]);
-   brace.rotation.z=side*.48;
+  // Circular island: thick, visibly rocky sides with a soft snowy top.
+  add(new THREE.CylinderGeometry(3.22,3.22,.42,72),stoneMats[0],[0,.02,0]);
+  for(let i=0;i<64;i++){
+   const a=i/64*Math.PI*2,r=3.17+(i%3)*.025,size=.19+(i%4)*.018;
+   const rock=add(new THREE.DodecahedronGeometry(1,0),stoneMats[i%stoneMats.length],[Math.cos(a)*r,.015+((i%3)-1)*.025,Math.sin(a)*r]);
+   rock.scale.set(size*.95,.16+(i%3)*.018,size*.68);rock.rotation.y=a;rock.rotation.z=(i%4)*.12;
   }
-  addPart(new RoundedBoxGeometry(.3,.12,.3,4,.025),chaletWoodLight,[0,2.48,0]);
-
-  // Solid wooden mailbox shell, with separate front, back and side cladding.
-  const body=addPart(new RoundedBoxGeometry(2.02,1.26,1.08,8,.12),chaletWood,[0,3.03,0]);
-  addPart(new THREE.BoxGeometry(1.82,1.08,.035),chaletWoodLight,[0,3.04,.557]);
-  addPart(new THREE.BoxGeometry(1.82,1.08,.035),chaletWoodLight,[0,3.04,-.557],[0,Math.PI,0]);
-  for(const side of [-1,1]){
-   addPart(new THREE.BoxGeometry(.035,1.06,.94),chaletWoodDark,[side*1.025,3.04,0]);
-   for(const y of [2.62,2.9,3.18,3.46])addPart(new THREE.BoxGeometry(.045,.035,.99),chaletWoodLight,[side*1.047,y,0]);
-   addPart(new RoundedBoxGeometry(.07,1.08,.075,4,.018),chaletTrim,[side*.94,3.04,.59]);
-   addPart(new RoundedBoxGeometry(.07,1.08,.075,4,.018),chaletTrim,[side*.94,3.04,-.59]);
+  add(new THREE.CylinderGeometry(3.25,3.25,.16,72),snow,[0,.265,0]);
+  add(new THREE.CylinderGeometry(3.18,3.22,.035,72),snowShade,[0,.345,0]);
+  const rimSnow=add(new THREE.TorusGeometry(3.18,.085,10,96),snow,[0,.31,0],[Math.PI/2,0,0]);
+  for(let i=0;i<28;i++){
+   const a=i/28*Math.PI*2,r=3.02+(i%3)*.035;
+   const puff=add(new THREE.SphereGeometry(.16+(i%4)*.025,12,8),snow,[Math.cos(a)*r,.34,Math.sin(a)*r]);
+   puff.scale.set(1.45,.45,.85);
   }
 
-  // Gable triangles are modelled on both ends, not just painted onto the front.
-  const gableShape=new THREE.Shape();gableShape.moveTo(-.98,0);gableShape.lineTo(.98,0);gableShape.lineTo(0,.78);gableShape.closePath();
-  const gableGeo=new THREE.ShapeGeometry(gableShape);
-  const frontGable=addPart(gableGeo,chaletWood,[0,3.62,.565]);frontGable.material.side=THREE.DoubleSide;
-  const rearGable=addPart(gableGeo,chaletWood,[0,3.62,-.565],[0,Math.PI,0]);rearGable.material.side=THREE.DoubleSide;
-  for(const z of [.61,-.61]){
-   const faceSign=z>0?1:-1;
-   for(const side of [-1,1]){
-    const postBeam=addPart(new RoundedBoxGeometry(.075,.72,.075,4,.02),chaletTrim,[side*.78,3.99,z]);
-    postBeam.rotation.z=side*.72;
-    addPart(new RoundedBoxGeometry(.075,.075,.075,4,.02),chaletTrim,[side*.49,3.68,z]);
+  // Curved half-round timber fence across the rear of the island.
+  const fencePosts=[];
+  for(let i=0;i<=12;i++){
+   const a=Math.PI*i/12,x=2.58*Math.cos(a),z=-2.35*Math.sin(a)-.05;
+   const post=add(new RoundedBoxGeometry(.105,.68,.105),wood,[x,.70,z]);
+   add(new THREE.SphereGeometry(.085,10,8),snow,[x,1.06,z]);
+   fencePosts.push([x,z]);
+  }
+  for(const y of [.62,.91]){
+   const pts=[];for(let i=0;i<=40;i++){const a=Math.PI*i/40;pts.push(new THREE.Vector3(2.58*Math.cos(a),y,-2.35*Math.sin(a)-.05))}
+   const curve=new THREE.CatmullRomCurve3(pts);
+   add(new THREE.TubeGeometry(curve,64,.052,8,false),woodLight,[0,0,0]);
+   const snowPts=pts.map(p=>new THREE.Vector3(p.x,p.y+.045,p.z));
+   add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(snowPts),64,.018,6,false),snow,[0,0,0]);
+  }
+  for(let i=0;i<12;i++){
+   const a=Math.PI*(i+.5)/12,x=2.58*Math.cos(a),z=-2.35*Math.sin(a)-.05;
+   add(new THREE.SphereGeometry(.065,8,6),brass,[x,.76,z]);
+  }
+
+  // Two bare snow-covered trees on the left, with tapering trunks and visible branch structure.
+  const makeBareTree=(x,z,height,seed)=>{
+   between([x,.36,z],[x,height*.58,z],.105,bark);
+   between([x,height*.58,z],[x+((seed%2)?-.08:.08),height,z],.045,bark);
+   for(let level=0;level<5;level++){
+    const y=height*(.36+level*.115),spread=.34+level*.095,up=.38+level*.045;
+    for(const side of [-1,1]){
+     const end=[x+side*spread,y+up,z+((level+seed)%2?-.08:.08)];
+     const mid=[x+side*spread*.58,y+up*.58,z];
+     between([x,y,z],mid,.045-level*.004,bark);
+     between(mid,end,.026,bark);
+     const twig=[end[0]+side*.16,end[1]+.19,end[2]+.025];
+     between(end,twig,.014,bark);
+     add(new THREE.SphereGeometry(.07,8,6),snow,[end[0],end[1]+.015,end[2]]);
+     add(new THREE.SphereGeometry(.045,8,6),snow,[twig[0],twig[1]+.01,twig[2]]);
+    }
    }
-   addPart(new RoundedBoxGeometry(1.82,.055,.055,4,.015),chaletTrim,[0,3.67,z]);
-  }
+   for(let j=0;j<8;j++){
+    const y=height*(.42+j*.065),side=j%2?1:-1;
+    add(new THREE.SphereGeometry(.055+(j%3)*.018,8,6),snow,[x+side*(.2+j*.035),y+.08,z+.035]);
+   }
+  };
+  makeBareTree(-1.72,-1.22,3.05,0);
+  makeBareTree(-1.05,-1.52,2.62,1);
 
-  // Two roof slopes have real thickness, underside faces, snow caps and overhangs.
+  // One full snowy evergreen in the front-left corner.
+  const pineX=-2.23,pineZ=.15;
+  add(new THREE.CylinderGeometry(.055,.105,1.0,8),bark,[pineX,.84,pineZ]);
+  for(const tier of [{y:.86,r:.56,h:.9},{y:1.25,r:.46,h:.82},{y:1.61,r:.34,h:.72}]){
+   add(new THREE.ConeGeometry(tier.r,tier.h,10),evergreen,[pineX,tier.y,pineZ]);
+   add(new THREE.ConeGeometry(tier.r*.94,tier.h*.78,10),snow,[pineX,tier.y+.095,pineZ]);
+   for(let j=0;j<5;j++){
+    const a=j/5*Math.PI*2;
+    add(new THREE.SphereGeometry(.075,8,6),snow,[pineX+Math.cos(a)*tier.r*.72,tier.y-tier.h*.18,pineZ+Math.sin(a)*tier.r*.72]);
+   }
+  }
+  // Small snow-laden shrubs frame the base without competing with the mailbox.
+  const makeShrub=(x,z,scale=1)=>{
+   for(let i=0;i<9;i++){
+    const a=i/9*Math.PI*2,len=(.28+(i%3)*.08)*scale;
+    const start=[x,.38,z],tip=[x+Math.cos(a)*len,.42+(.2+(i%4)*.08)*scale,z+Math.sin(a)*len];
+    between(start,tip,.024,bark);
+    add(new THREE.SphereGeometry(.075*scale,8,6),snow,tip);
+   }
+  };
+  makeShrub(2.3,-.9,.85);makeShrub(-2.8,.8,.62);
+
+  // Single vintage street lamp at the right side of the island.
+  const lampX=2.25,lampZ=.48;
+  add(new THREE.CylinderGeometry(.045,.08,1.72,10),darkMetal,[lampX,1.18,lampZ]);
+  add(new THREE.CylinderGeometry(.13,.11,.09,10),darkMetal,[lampX,.39,lampZ]);
+  add(new THREE.CylinderGeometry(.09,.045,.11,10),darkMetal,[lampX,2.03,lampZ]);
+  add(new THREE.BoxGeometry(.34,.38,.34),lanternGlass,[lampX,2.25,lampZ]);
+  for(const dx of [-.19,.19])for(const dz of [-.19,.19])add(new THREE.CylinderGeometry(.012,.012,.4,6),darkMetal,[lampX+dx,2.25,lampZ+dz]);
+  add(new THREE.ConeGeometry(.26,.2,4),darkMetal,[lampX,2.54,lampZ]);
+  add(new THREE.SphereGeometry(.045,8,6),gold,[lampX,2.66,lampZ]);
+  const lampGlow=new THREE.PointLight(0xffbf65,3.4,4.4);lampGlow.position.set(lampX,2.22,lampZ);world.add(lampGlow);
+
+  // Tall central wooden pole and forked braces supporting the mailbox high above the island.
+  add(new RoundedBoxGeometry(.25,3.92,.25),wood,[0,2.34,0]);
+  add(new RoundedBoxGeometry(.32,.13,.32),woodDark,[0,4.25,0]);
   for(const side of [-1,1]){
-   const slopeRotation=side<0?.595:-.595;
-   const roof=addPart(new RoundedBoxGeometry(1.48,.18,1.52,4,.035),chaletRoofMat,[side*.55,4.08,-.02],[0,0,slopeRotation]);
-   const snowCap=addPart(new RoundedBoxGeometry(1.53,.10,1.56,4,.035),snowRoof,[side*.55,4.19,-.02],[0,0,slopeRotation]);
-   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,.76],[0,0,slopeRotation]);
-   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,-.76],[0,0,slopeRotation]);
+   between([0,3.83,0],[side*.53,4.43,0],.105,wood);
+   add(new RoundedBoxGeometry(.09,.09,.34),woodLight,[side*.32,4.15,0]);
   }
-  addPart(new RoundedBoxGeometry(.16,.18,1.58,4,.035),chaletTrim,[0,4.47,-.02]);
-  addPart(new RoundedBoxGeometry(.22,.16,1.62,4,.04),snowRoof,[0,4.56,-.02]);
+  // Mailbox is a genuinely volumetric chalet box with separate front, back and side boards.
+  const boxBottom=4.28,boxTop=5.36,boxMid=(boxBottom+boxTop)/2;
+  add(new RoundedBoxGeometry(1.78,1.08,1.10),wood,[0,boxMid,0]);
+  // Front and back plank faces.
+  add(new RoundedBoxGeometry(1.68,.94,.055),woodLight,[0,boxMid,.565]);
+  add(new RoundedBoxGeometry(1.68,.94,.055),woodLight,[0,boxMid,-.565],[0,Math.PI,0]);
+  for(const z of [.596,-.596]){
+   for(const y of [4.54,4.78,5.02])add(new RoundedBoxGeometry(1.62,.025,.025),woodEdge,[0,y,z]);
+   for(const x of [-.79,.79])add(new RoundedBoxGeometry(.075,.98,.075),brass,[x,boxMid,z]);
+  }
+  // Left and right solid side panels have timber grain rails and corner joinery.
+  for(const side of [-1,1]){
+   add(new RoundedBoxGeometry(.06,.96,.98),woodDark,[side*.91,boxMid,0]);
+   for(const y of [4.54,4.78,5.02])add(new RoundedBoxGeometry(.07,.025,.91),woodLight,[side*.945,y,0]);
+   for(const z of [-.44,.44])add(new RoundedBoxGeometry(.07,.98,.07),woodLight,[side*.946,boxMid,z]);
+  }
 
-  // Front mail slot, brass surround, access flap, flag and raised 2027 plaque.
-  const slot=addPart(new RoundedBoxGeometry(.86,.13,.045,6,.06),dark,[0,3.27,.625]);
-  addPart(new RoundedBoxGeometry(.98,.22,.035,6,.06),chaletTrim,[0,3.27,.60]);
-  const doorPivot=new THREE.Group();doorPivot.position.set(0,3.19,.65);chaletParts.add(doorPivot);
-  const mailboxDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.18,.045,6,.035),chaletWoodLight);mailboxDoor.position.set(0,-.09,.015);mailboxDoor.castShadow=true;mailboxDoor.receiveShadow=true;doorPivot.add(mailboxDoor);let doorTarget=0,doorAngle=0;
-  addPart(new RoundedBoxGeometry(.07,.58,.07,4,.025),chaletTrim,[1.02,3.47,.05]);
-  const flag=addPart(new RoundedBoxGeometry(.38,.2,.07,4,.045),redFlag,[1.18,3.73,.05]);
-  const labelCanvas=document.createElement("canvas");labelCanvas.width=512;labelCanvas.height=160;
-  const ctx=labelCanvas.getContext("2d");ctx.fillStyle="#ffe0ad";ctx.font="bold 88px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("2027",256,82);
-  const labelTexture=new THREE.CanvasTexture(labelCanvas);labelTexture.colorSpace=THREE.SRGBColorSpace;
-  addPart(new RoundedBoxGeometry(1.18,.42,.07,6,.06),chaletTrim,[0,2.91,.61]);
-  const label=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.29),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,2.91,.655);chaletParts.add(label);
+  // Gabled front and rear ends, plus exposed chalet trusses.
+  const gableShape=new THREE.Shape();gableShape.moveTo(-.91,0);gableShape.lineTo(.91,0);gableShape.lineTo(0,.91);gableShape.closePath();
+  const gableGeo=new THREE.ShapeGeometry(gableShape);
+  add(gableGeo,woodLight,[0,5.32,.57]);
+  add(gableGeo,woodLight,[0,5.32,-.57],[0,Math.PI,0]);
+  for(const z of [.626,-.626]){
+   for(const side of [-1,1])between([side*.78,5.39,z],[0,6.14,z],.065,brass);
+   between([-.78,5.39,z],[.78,5.39,z],.055,brass);
+   between([0,5.4,z],[0,6.08,z],.045,woodLight);
+   between([-.32,5.72,z],[.32,5.72,z],.035,woodDark);
+  }
 
-  // A proper rear service hatch, hinges, latch and matching rear 2027 medallion.
-  addPart(new RoundedBoxGeometry(.92,.66,.055,6,.035),chaletWoodDark,[0,3.03,-.615],[0,Math.PI,0]);
-  addPart(new RoundedBoxGeometry(.82,.56,.035,6,.025),chaletWoodLight,[0,3.03,-.65],[0,Math.PI,0]);
-  for(const x of [-.39,.39]){
-   addPart(new RoundedBoxGeometry(.055,.19,.07,4,.012),chaletTrim,[x,3.28,-.68]);
-   for(const y of [3.22,3.34])addPart(new THREE.SphereGeometry(.018,8,8),gold,[x,y,-.721]);
+  // Thick timber roof slopes run front-to-back, meeting at a proper ridge.
+  for(const side of [-1,1]){
+   const rot=side<0?.66:-.66;
+   add(new RoundedBoxGeometry(1.42,.18,1.42),roofWood,[side*.52,5.78,0],[0,0,rot]);
+   add(new RoundedBoxGeometry(1.50,.12,1.50),snow,[side*.52,5.89,0],[0,0,rot]);
+   add(new RoundedBoxGeometry(1.50,.11,.10),woodLight,[side*.52,5.34,.73],[0,0,rot]);
+   add(new RoundedBoxGeometry(1.50,.11,.10),woodLight,[side*.52,5.34,-.73],[0,0,rot]);
   }
-  addPart(new RoundedBoxGeometry(.16,.1,.055,4,.018),chaletTrim,[0,2.92,-.69]);
-  addPart(new THREE.SphereGeometry(.055,12,10),chaletTrim,[0,3.03,-.72]);
-  const rearLabel=new THREE.Mesh(new THREE.PlaneGeometry(.72,.2),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));rearLabel.position.set(0,3.03,-.724);rearLabel.rotation.y=Math.PI;chaletParts.add(rearLabel);
+  add(new RoundedBoxGeometry(.14,.16,1.52),woodDark,[0,6.20,0]);
+  add(new RoundedBoxGeometry(.19,.12,1.58),snow,[0,6.29,0]);
 
-  const treeMat=new THREE.MeshStandardMaterial({color:0x183b39,roughness:1});
-  const trunkMat=new THREE.MeshStandardMaterial({color:0x68452f,roughness:1});
-  // A quieter winter garden: two framing pines leave the mailbox and falling letters unobstructed.
-  for(const [x,z,s] of [[-2.55,-1.18,.92],[2.55,-1.18,.92]]){
-   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,.55,7),trunkMat);trunk.position.set(x,.28,z);scene.add(trunk);
-   for(let k=0;k<3;k++){const tier=new THREE.Mesh(new THREE.ConeGeometry((.62-k*.12)*s,.95,9),treeMat);tier.position.set(x,.75+k*.48,z);scene.add(tier)}
-   const topper=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),gold);topper.position.set(x,2.15*s,z);scene.add(topper);
+  // Front mail slot, 2027 plaque, two warm eave lamps and red flag.
+  add(new RoundedBoxGeometry(.74,.13,.045),darkMetal,[0,4.91,.635]);
+  add(new RoundedBoxGeometry(.86,.22,.045),brass,[0,4.91,.61]);
+  const plaque=add(new RoundedBoxGeometry(.72,.28,.06),woodDark,[0,4.56,.625]);
+  add(new RoundedBoxGeometry(.67,.035,.025),brass,[0,4.72,.665]);
+  add(new RoundedBoxGeometry(.67,.035,.025),brass,[0,4.40,.665]);
+  const yearCanvas=document.createElement("canvas");yearCanvas.width=512;yearCanvas.height=160;
+  const yearCtx=yearCanvas.getContext("2d");yearCtx.fillStyle="#ffe0a5";yearCtx.font="bold 92px Georgia";yearCtx.textAlign="center";yearCtx.textBaseline="middle";yearCtx.fillText("2027",256,82);
+  const yearTexture=new THREE.CanvasTexture(yearCanvas);yearTexture.colorSpace=THREE.SRGBColorSpace;
+  const yearLabel=add(new THREE.PlaneGeometry(.54,.19),new THREE.MeshBasicMaterial({map:yearTexture,transparent:true,depthWrite:false}),[0,4.56,.662]);
+  const sconceMat=new THREE.MeshStandardMaterial({color:0xffc86c,emissive:0xffa22a,emissiveIntensity:2.4,roughness:.3});
+  for(const side of [-1,1]){
+   add(new RoundedBoxGeometry(.18,.24,.13),darkMetal,[side*.69,5.17,.61]);
+   add(new SphereGeometryCompat(.075),sconceMat,[side*.69,5.17,.69]);
+   const glow=new THREE.PointLight(0xffb64d,1.8,2.4);glow.position.set(side*.69,5.17,.83);world.add(glow);
   }
-  const lanternMat=new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa83d,emissiveIntensity:1.8});
-  for(const x of [-2.05,2.05]){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.12,12,12),lanternMat);lamp.position.set(x,.42,.55);scene.add(lamp);const glow=new THREE.PointLight(0xffc477,5,2.8);glow.position.copy(lamp.position);scene.add(glow)}
-  const iceSide=new THREE.MeshStandardMaterial({color:0x8daec4,roughness:.52,metalness:.08});
-  const snowBase=new THREE.Mesh(new THREE.CylinderGeometry(3.25,3.25,.36,72),[snow,iceSide,iceSide]);snowBase.position.y=-.16;snowBase.receiveShadow=true;scene.add(snowBase);
-  const baseRim=new THREE.Mesh(new THREE.TorusGeometry(3.22,.045,8,96),new THREE.MeshStandardMaterial({color:0xd7e8ef,roughness:.5,metalness:.12}));baseRim.rotation.x=Math.PI/2;baseRim.position.y=-.27;scene.add(baseRim);
-  const snowMound=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),snow);snowMound.scale.set(3.15,.22,1.75);snowMound.position.set(0,.02,0);snowMound.receiveShadow=true;scene.add(snowMound);
-  // Low snow banks soften the edge of the garden without hiding the circular platform.
-  for(const [x,z,r] of [[-2.15,.75,.34],[2.12,.72,.3],[-1.65,-1.75,.28],[1.7,-1.7,.3]]){
-   const bank=new THREE.Mesh(new THREE.SphereGeometry(r,16,10),snow);bank.scale.y=.48;bank.position.set(x,.08,z);bank.receiveShadow=true;scene.add(bank);
+  const flagStem=add(new RoundedBoxGeometry(.055,.66,.055),brass,[1.02,5.48,.02]);
+  const flag=add(new RoundedBoxGeometry(.35,.2,.07),redFlag,[1.18,5.72,.02]);
+
+  // Rear access door with real hinge barrels, latch plate and screws.
+  add(new RoundedBoxGeometry(.98,.67,.06),woodDark,[0,4.82,-.625],[0,Math.PI,0]);
+  add(new RoundedBoxGeometry(.87,.55,.035),woodLight,[0,4.82,-.665],[0,Math.PI,0]);
+  for(const x of [-.42,.42]){
+   add(new RoundedBoxGeometry(.065,.21,.09),brass,[x,5.09,-.695]);
+   for(const y of [5.02,5.16])add(new THREE.SphereGeometry(.022,8,8),gold,[x,y,-.746]);
   }
-  const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
-  // All mailbox faces, roof panels and mounting hardware remain grouped as one 360-degree model.
-  const group=chaletParts;
-  scene.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
+  add(new RoundedBoxGeometry(.18,.11,.06),brass,[0,4.77,-.71]);
+  add(new THREE.SphereGeometry(.06,12,10),gold,[0,4.82,-.75]);
+
+  // Keep all snowfall and distant stars in the night sky while the complete model orbits.
+  const stars=new THREE.Group();
+  for(let i=0;i<90;i++){
+   const dot=add(new THREE.SphereGeometry(.012+(i%4)*.006,6,5),new THREE.MeshBasicMaterial({color:i%5===0?0xffd994:0xc7d8e8}),[(Math.random()-.5)*15,1+Math.random()*8,-5-Math.random()*5],[0,0,0],stars);
+  }
+  scene.add(stars);
+  const snowCount=window.matchMedia("(max-width:600px)").matches?65:110;
+  const snowPositions=new Float32Array(snowCount*3),snowSpeeds=new Float32Array(snowCount);
+  for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*9;snowPositions[i*3+1]=Math.random()*7;snowPositions[i*3+2]=(Math.random()-.5)*8;snowSpeeds[i]=.004+Math.random()*.009}
+  const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute("position",new THREE.BufferAttribute(snowPositions,3));
+  const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xeaf4ff,size:.035,transparent:true,opacity:.78,sizeAttenuation:true}));scene.add(snowPoints);
+
   const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
   resize();const observer=new ResizeObserver(resize);observer.observe(threeHost);
-  let yaw=0,pitch=0,distance=8.6,drag=null,frame=0,rafSnow=0;const activePointers=new Map();let pinchStart=0,pinchDistance=distance;const snowCount=window.matchMedia("(max-width:600px)").matches?85:150;const snowPositions=new Float32Array(snowCount*3),snowSpeeds=new Float32Array(snowCount);for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*8;snowPositions[i*3+1]=Math.random()*6;snowPositions[i*3+2]=(Math.random()-.5)*5;snowSpeeds[i]=.006+Math.random()*.012;}const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute("position",new THREE.BufferAttribute(snowPositions,3));const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xeaf4ff,size:.045,transparent:true,opacity:.82,sizeAttenuation:true}));scene.add(snowPoints);
-  const applyView=()=>{if(threeHost.classList.contains("three-fallback")){mailboxView.style.setProperty("--view-rotate-y",(yaw*42)+"deg");mailboxView.style.setProperty("--view-rotate-x",(pitch*48)+"deg");mailboxView.style.setProperty("--view-scale",(8.6/distance).toFixed(3))}else{camera.position.set(Math.sin(yaw)*distance,2.7+pitch*5,Math.cos(yaw)*distance);camera.lookAt(0,1.75,0)}};
-  const pointerDown=e=>{activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size===2){const pts=[...activePointers.values()];pinchStart=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);pinchDistance=distance;drag=null;return}if(e.target.closest(".falling-mail"))return;drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId};mailboxView.setPointerCapture(e.pointerId);mailboxView.classList.add("is-dragging")};
-  const pointerMove=e=>{if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(activePointers.size>=2){const pts=[...activePointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);if(pinchStart>0){distance=Math.max(6.4,Math.min(12,pinchDistance+(pinchStart-d)*.018));applyView()}return}if(!drag||drag.id!==e.pointerId)return;yaw=drag.yaw+(e.clientX-drag.x)*.012;pitch=Math.max(-.32,Math.min(.32,drag.pitch-(e.clientY-drag.y)*.006));applyView()};
+  let yaw=0,pitch=0,distance=cameraDistance,drag=null,frame=0;
+  const activePointers=new Map();let pinchStart=0,pinchDistance=distance;
+  const applyView=()=>{
+   world.rotation.y=yaw;world.rotation.x=pitch;
+   const ratio=distance/cameraDistance;camera.position.set(0,targetY+(5.15-targetY)*ratio,distance);camera.lookAt(0,targetY,0);
+  };
+  const pointerDown=e=>{
+   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(activePointers.size===2){const pts=[...activePointers.values()];pinchStart=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);pinchDistance=distance;drag=null;return}
+   if(e.target.closest(".falling-mail"))return;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
+   try{mailboxView.setPointerCapture(e.pointerId)}catch{}
+   mailboxView.classList.add("is-dragging");
+  };
+  const pointerMove=e=>{
+   if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(activePointers.size>=2){
+    const pts=[...activePointers.values()],d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(pinchStart>0){distance=Math.max(9.2,Math.min(15.5,pinchDistance+(pinchStart-d)*.018));applyView()}
+    return;
+   }
+   if(!drag||drag.id!==e.pointerId)return;
+   yaw=drag.yaw+(e.clientX-drag.x)*.011;
+   pitch=Math.max(-.20,Math.min(.24,drag.pitch-(e.clientY-drag.y)*.005));
+   applyView();
+  };
   const pointerEnd=e=>{activePointers.delete(e.pointerId);if(activePointers.size<2)pinchStart=0;if(drag&&drag.id===e.pointerId){drag=null;mailboxView.classList.remove("is-dragging")}};
-  const wheel=e=>{e.preventDefault();distance=Math.max(6.4,Math.min(12,distance+e.deltaY*.008));applyView()};
+  const wheel=e=>{e.preventDefault();distance=Math.max(9.2,Math.min(15.5,distance+e.deltaY*.008));applyView()};
   mailboxView.addEventListener("wheel",wheel,{passive:false});
-  const keyControl=e=>{if(e.key==="+"||e.key==="=")distance=Math.max(6.4,distance-.5);else if(e.key==="-")distance=Math.min(12,distance+.5);else return;applyView()};
-  mailboxView.addEventListener("keydown",keyControl);mailboxView.tabIndex=0;threeHost.tabIndex=0;threeHost.setAttribute("role","img");threeHost.setAttribute("aria-label","Interactive 3D Alpine chalet mailbox. Drag to rotate, use the mouse wheel or plus and minus keys to zoom.");
-
+  const keyControl=e=>{
+   if(e.key==="ArrowLeft")yaw-=.18;else if(e.key==="ArrowRight")yaw+=.18;
+   else if(e.key==="ArrowUp")pitch=Math.min(.24,pitch+.06);else if(e.key==="ArrowDown")pitch=Math.max(-.20,pitch-.06);
+   else if(e.key==="+"||e.key==="=")distance=Math.max(9.2,distance-.5);else if(e.key==="-")distance=Math.min(15.5,distance+.5);else return;
+   applyView();
+  };
+  mailboxView.addEventListener("keydown",keyControl);mailboxView.tabIndex=0;
+  threeHost.tabIndex=0;threeHost.setAttribute("role","img");threeHost.setAttribute("aria-label","Complete three-dimensional snowy mailbox diorama. Drag to rotate the whole island, mailbox, trees, fence and lamp through 360 degrees. Pinch to zoom.");
   mailboxView.addEventListener("pointerdown",pointerDown);mailboxView.addEventListener("pointermove",pointerMove);mailboxView.addEventListener("pointerup",pointerEnd);mailboxView.addEventListener("pointercancel",pointerEnd);
-  mailboxView.dataset.fallbackControls="three-ready";
 
-  let previousFrame=performance.now();const animate=()=>{frame=requestAnimationFrame(animate);flag.rotation.z=Math.sin(Date.now()*.0018)*.08;doorAngle+=(doorTarget-doorAngle)*.055;doorPivot.rotation.x=doorAngle;const now=performance.now(),dt=Math.min(.04,(now-previousFrame)/1000);previousFrame=now;for(const g of envelopeMeshes){const d=g.userData;if(!d.started){if(now<d.spawnAt)continue;d.started=true;g.visible=true}if(!d.landed){d.velocityY-=9.2*dt;g.position.y+=d.velocityY*dt;g.position.x+=d.velocityX*dt;g.position.z+=d.velocityZ*dt;g.rotation.x+=d.angularVelocityX*dt;g.rotation.z+=d.angularVelocity*dt;d.velocityX*=Math.pow(.985,dt*60);d.velocityZ*=Math.pow(.985,dt*60);d.angularVelocityX*=Math.pow(.992,dt*60);d.angularVelocity*=Math.pow(.985,dt*60);if(g.position.y<=d.landY){g.position.y=d.landY;if(Math.abs(d.velocityY)>.48&&d.bounces<2){d.velocityY=Math.abs(d.velocityY)*.28;d.velocityX*=.52;d.velocityZ*=.52;d.angularVelocityX*=.45;d.angularVelocity*=.42;d.bounces++}else{d.velocityY=0;d.landed=true;d.velocityX=0;d.velocityZ=0;d.angularVelocityX=0;d.angularVelocity=0;g.rotation.x=-Math.PI/2;g.rotation.y=0;g.rotation.z=0}}}}const p=snowGeo.attributes.position.array;for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.002*Math.sin(Date.now()*.0007+i);if(p[i*3+1]<.05){p[i*3+1]=5.8;p[i*3]=(Math.random()-.5)*8}}snowGeo.attributes.position.needsUpdate=true;if(revealActive){let active=0;for(const p of sparkles){if(p.life<=0){p.mesh.visible=false;continue}active++;p.mesh.position.addScaledVector(p.v,dt);p.v.y-=2.2*dt;p.life-=dt*.72;p.mesh.scale.setScalar(Math.max(.05,p.life))}if(!active)revealActive=false}renderer.render(scene,camera)};animate();
-  const envelopeGroup=new THREE.Group();scene.add(envelopeGroup);
-  const envelopePaper=new THREE.MeshStandardMaterial({color:0xf5e5c9,roughness:.82});
-  const envelopeFlap=new THREE.MeshStandardMaterial({color:0xd8b98e,roughness:.8});
-  const sealMat=new THREE.MeshStandardMaterial({color:0xb84e50,roughness:.42,metalness:.08});
-  const envelopeMeshes=[];const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
-  const sparkleGroup=new THREE.Group();scene.add(sparkleGroup);const sparkleMat=new THREE.MeshStandardMaterial({color:0xf4cf91,emissive:0xd99b38,emissiveIntensity:1.4});const sparkles=[];for(let i=0;i<42;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025+Math.random()*.025,8,6),sparkleMat);m.visible=false;sparkleGroup.add(m);sparkles.push({mesh:m,v:new THREE.Vector3((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5),life:0})}let revealActive=false;
+  const envelopeGroup=new THREE.Group();world.add(envelopeGroup);
+  const envelopePaper=mat(0xf5e5c9,.82),envelopeFlap=mat(0xd8b98e,.8),sealMat=mat(0xb84e50,.42,.08);
+  const envelopeMeshes=[],raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+  const sparkleGroup=new THREE.Group();world.add(sparkleGroup);
+  const sparkleMat=new THREE.MeshStandardMaterial({color:0xf4cf91,emissive:0xd99b38,emissiveIntensity:1.4});
+  const sparkles=[];for(let i=0;i<36;i++){const m=add(new THREE.SphereGeometry(.025+Math.random()*.025,8,6),sparkleMat,[0,0,0],[0,0,0],sparkleGroup);m.visible=false;sparkles.push({mesh:m,v:new THREE.Vector3((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5),life:0})}
+  let revealActive=false,doorAngle=0,doorTarget=0;
   const pageSize=24;let totalLetters=0,letterPage=0,letterPageControl=null;
   const setLetters=(n,page=0)=>{
    totalLetters=Math.max(0,Math.floor(Number(n)||0));
    letterPage=Math.max(0,Math.min(Math.floor(page),Math.max(0,Math.ceil(totalLetters/pageSize)-1)));
-   for(const oldEnvelope of envelopeMeshes){oldEnvelope.traverse(part=>{if(part.geometry)part.geometry.dispose()})}envelopeGroup.clear();envelopeMeshes.length=0;
-   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+180;
+   for(const old of envelopeMeshes){old.traverse(part=>{if(part.geometry)part.geometry.dispose()})}
+   envelopeGroup.clear();envelopeMeshes.length=0;
+   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+160;
    for(let local=0;local<count;local++){
     const index=first+local,g=new THREE.Group();
-    const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075,5,.025),envelopePaper);body.castShadow=true;body.receiveShadow=true;g.add(body);
+    const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075),envelopePaper);body.castShadow=true;body.receiveShadow=true;g.add(body);
     const flap=new THREE.Mesh(new THREE.ConeGeometry(.34,.25,3),envelopeFlap);flap.rotation.z=Math.PI;flap.rotation.x=Math.PI/2;flap.position.set(0,.03,.055);g.add(flap);
     const seal=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),sealMat);seal.position.set(0,-.015,.105);g.add(seal);
-    const angle=.7+(local%6)*.34,radius=1.35+Math.floor(local/6)*.25;
-    const landX=Math.cos(angle)*radius,landZ=Math.sin(angle)*radius;
-    const moundTerm=Math.max(0,1-(landX*landX)/(3.15*3.15)-(landZ*landZ)/(1.75*1.75));
-    const groundY=.02+.22*Math.sqrt(moundTerm),landY=groundY+.043;
-    const startX=landX*.12,startZ=-.18;
-    g.position.set(startX,5.25+(local%3)*.08,startZ);
-    g.rotation.set(0,(local%3-.8)*.06,(local%5-2)*.045);
-    g.visible=false;
-    g.userData={letterIndex:index,spawnAt:startTime+local*380,started:false,velocityY:0,velocityX:(landX-startX)*.92,velocityZ:(landZ-startZ)*.92,angularVelocityX:-1.35+(local%3)*.08,angularVelocity:(local%5-2)*.5,landed:false,bounces:0,landY,landX,landZ};
+    const a=.55+(local%6)*.38,r=1.05+Math.floor(local/6)*.25;
+    const landX=Math.cos(a)*r,landZ=.25+Math.sin(a)*r*.75,landY=.415;
+    const startX=landX*.10,startZ=.32;
+    g.position.set(startX,6.9+(local%3)*.1,startZ);
+    g.rotation.set(0,(local%3-.8)*.06,(local%5-2)*.045);g.visible=false;
+    g.userData={letterIndex:index,spawnAt:startTime+local*390,started:false,velocityY:0,velocityX:(landX-startX)*.88,velocityZ:(landZ-startZ)*.88,angularVelocityX:-1.35+(local%3)*.08,angularVelocity:(local%5-2)*.5,landed:false,bounces:0,landY,landX,landZ};
     envelopeGroup.add(g);envelopeMeshes.push(g);
    }
-   if(letterPageControl){letterPageControl.querySelector(".envelope-page-label").textContent=totalLetters?("Envelopes "+(first+1)+"–"+(first+count)+" of "+totalLetters):"No letters yet";letterPageControl.querySelector(".envelope-page-prev").disabled=letterPage===0;letterPageControl.querySelector(".envelope-page-next").disabled=letterPage>=Math.ceil(totalLetters/pageSize)-1;letterPageControl.hidden=totalLetters===0;const list=letterPageControl.querySelector(".envelope-access-list");list.replaceChildren();for(let k=0;k<count;k++){const b=document.createElement("button");b.type="button";b.className="envelope-access-button";b.textContent="Letter "+(first+k+1);b.setAttribute("aria-label","Open letter "+(first+k+1));b.disabled=!ownerReleased;b.addEventListener("click",()=>openFallingLetter(first+k));list.append(b)}}
+   if(letterPageControl){
+    letterPageControl.querySelector(".envelope-page-label").textContent=totalLetters?("Envelopes "+(first+1)+"–"+(first+count)+" of "+totalLetters):"No letters yet";
+    letterPageControl.querySelector(".envelope-page-prev").disabled=letterPage===0;
+    letterPageControl.querySelector(".envelope-page-next").disabled=letterPage>=Math.ceil(totalLetters/pageSize)-1;
+    letterPageControl.hidden=totalLetters===0;
+    const list=letterPageControl.querySelector(".envelope-access-list");list.replaceChildren();
+    for(let k=0;k<count;k++){const b=document.createElement("button");b.type="button";b.className="envelope-access-button";b.textContent="Letter "+(first+k+1);b.setAttribute("aria-label","Open letter "+(first+k+1));b.disabled=!ownerReleased;b.addEventListener("click",()=>openFallingLetter(first+k));list.append(b)}
+   }
   };
   const pickEnvelope=e=>{
    if(!ownerReleased||!envelopeMeshes.length)return;
@@ -358,17 +482,45 @@ async function initMailbox3D(){
   };
   renderer.domElement.addEventListener("click",pickEnvelope);
 
-  letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><div class="envelope-access-list" role="group" aria-label="Open a letter from this page"></div>';mailboxView.insertAdjacentElement("afterend",letterPageControl);
+  letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";
+  letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><div class="envelope-access-list" role="group" aria-label="Open a letter from this page"></div>';
+  mailboxView.insertAdjacentElement("afterend",letterPageControl);
   letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1));
   letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1));
-  mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reveal:()=>{doorTarget=-Math.PI/1.9;revealActive=true;sparkles.forEach(p=>{p.mesh.visible=true;p.mesh.position.set((Math.random()-.5)*1.6,3.1+Math.random()*.7,.7);p.v.set((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5);p.life=1})},reset:()=>{yaw=0;pitch=0;distance=8.6;mailboxView.style.removeProperty("--view-rotate-x");mailboxView.style.removeProperty("--view-rotate-y");mailboxView.style.removeProperty("--view-scale");applyView()}};
+  const animate=()=>{
+   frame=requestAnimationFrame(animate);
+   const now=performance.now(),dt=Math.min(.04,Math.max(.001,(now-(animate.last||now))/1000));animate.last=now;
+   flag.rotation.z=Math.sin(now*.0018)*.08;
+   doorAngle+=(doorTarget-doorAngle)*.055;
+   for(const g of envelopeMeshes){
+    const d=g.userData;
+    if(!d.started){if(now<d.spawnAt)continue;d.started=true;g.visible=true}
+    if(!d.landed){
+     d.velocityY-=9.2*dt;g.position.y+=d.velocityY*dt;g.position.x+=d.velocityX*dt;g.position.z+=d.velocityZ*dt;
+     g.rotation.x+=d.angularVelocityX*dt;g.rotation.z+=d.angularVelocity*dt;
+     d.velocityX*=Math.pow(.985,dt*60);d.velocityZ*=Math.pow(.985,dt*60);d.angularVelocityX*=Math.pow(.992,dt*60);d.angularVelocity*=Math.pow(.985,dt*60);
+     if(g.position.y<=d.landY){
+      g.position.y=d.landY;
+      if(Math.abs(d.velocityY)>.48&&d.bounces<2){d.velocityY=Math.abs(d.velocityY)*.28;d.velocityX*=.52;d.velocityZ*=.52;d.angularVelocityX*=.45;d.angularVelocity*=.42;d.bounces++}
+      else{d.velocityY=0;d.landed=true;d.velocityX=0;d.velocityZ=0;d.angularVelocityX=0;d.angularVelocity=0;g.rotation.x=-Math.PI/2;g.rotation.y=0;g.rotation.z=0}
+     }
+    }
+   }
+   const p=snowGeo.attributes.position.array;
+   for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeeds[i];p[i*3]+=.0015*Math.sin(now*.0007+i);if(p[i*3+1]<.1){p[i*3+1]=7.5;p[i*3]=(Math.random()-.5)*9}}
+   snowGeo.attributes.position.needsUpdate=true;
+   if(revealActive){let active=0;for(const p of sparkles){if(p.life<=0){p.mesh.visible=false;continue}active++;p.mesh.position.addScaledVector(p.v,dt);p.v.y-=2.2*dt;p.life-=dt*.72;p.mesh.scale.setScalar(Math.max(.05,p.life))}if(!active)revealActive=false}
+   renderer.render(scene,camera);
+  };
+  animate();
+  const resizeToCanvas=()=>{resize()};
+  mailbox3d={renderer,scene,camera,observer,frame,resize:resizeToCanvas,setLetters,reveal:()=>{doorTarget=-Math.PI/1.9;revealActive=true;sparkles.forEach(p=>{p.mesh.visible=true;p.mesh.position.set((Math.random()-.5)*1.5,4.8+Math.random()*.6,.7);p.v.set((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5);p.life=1})},reset:()=>{yaw=0;pitch=0;distance=cameraDistance;applyView()}};
   setLetters(Number($("ownerMessageTotal")?.textContent||0));
  }catch(error){
   console.error("3D mailbox could not initialize:",error);
   threeHost.dataset.initError=String(error?.message||error);
   threeHost.classList.add("three-fallback");
   mailboxView.dataset.sceneFallback="true";
-  // Keep the chalet fallback touch-rotatable even when WebGL or its CDN is unavailable.
   if(!mailboxView.dataset.fallbackControls){
    mailboxView.dataset.fallbackControls="ready";
    let fallbackDrag=null,fallbackYaw=0,fallbackPitch=0;
