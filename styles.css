@@ -456,3 +456,24 @@ body[data-page="create"] .site-header{opacity:.45}
 .individual-letter-card:focus{outline:none}
 @media(max-width:600px){.envelope-access-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.envelope-access-button{min-height:38px;font-size:10px}.envelope-page-nav{gap:7px}.envelope-page-nav .button{flex:1;min-width:0;padding:8px 9px}}
 @media(prefers-reduced-motion:reduce){.envelope-access-button{transition:none}}
+
+
+/* Global New Year friends invitation popup */
+.global-friends-popup{position:fixed;inset:0;z-index:2100;display:grid;place-items:center;padding:20px;background:rgba(5,12,23,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.global-friends-popup[hidden]{display:none!important}
+.global-friends-card{position:relative;width:min(480px,100%);max-height:min(88dvh,760px);overflow:auto;padding:34px 30px 26px;border:1px solid #f4cf9170;border-radius:24px;background:radial-gradient(ellipse at 50% 0%,#304b6c 0%,#1a304b 48%,#102039 100%);color:#fff0d6;box-shadow:0 28px 100px #0009;text-align:center;animation:global-friends-arrive .42s cubic-bezier(.2,.75,.2,1) both}
+.global-friends-close{position:absolute;right:13px;top:10px;width:38px;height:38px;border:1px solid #f4cf9166;border-radius:50%;background:#ffffff0a;color:#f4cf91;font-size:25px;line-height:1;cursor:pointer}
+.global-friends-globe{font-size:48px;line-height:1.25;margin:0 auto 10px;filter:drop-shadow(0 6px 16px #0004)}
+.global-friends-card>.eyebrow{color:#f4cf91;font-size:9px;letter-spacing:2px}
+.global-friends-card h2{margin:10px 0 6px;font:600 clamp(30px,7vw,42px)/1.08 var(--serif);color:#fff0d6}
+.global-friends-lead{margin:0 0 14px;color:#f4cf91;font:600 17px var(--serif)}
+.global-friends-copy{max-width:390px;margin:0 auto 22px;color:#d4deed;font-size:13px;line-height:1.75}
+.global-friends-actions{display:grid;gap:10px;margin:0 auto 18px}
+.global-social-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:13px 16px;border:1px solid #f4cf9166;border-radius:13px;background:#ffffff0c;color:#fff0d6;text-decoration:none;font-size:13px;font-weight:750;transition:transform .18s,border-color .18s,background .18s}
+.global-social-link:hover,.global-social-link:focus-visible{transform:translateY(-2px);border-color:#f4cf91;background:#ffffff18;outline:2px solid #f4cf91;outline-offset:2px}
+.global-social-link[aria-disabled="true"]{opacity:.55;cursor:default}
+.global-friends-foot{margin:0;color:#f4cf91;font:italic 13px var(--serif)}
+.social-popup-open{overflow:hidden}
+@keyframes global-friends-arrive{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.global-friends-card{padding:32px 20px 22px;border-radius:20px}.global-friends-globe{font-size:42px}.global-friends-copy{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.global-friends-card,.global-social-link{animation:none;transition:none}}
