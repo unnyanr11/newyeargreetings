@@ -86,7 +86,7 @@ function renderMailboxScene(total){
  if(countLabel){countLabel.hidden=n===0;countLabel.textContent=n+" "+(n===1?"letter received":"letters received");}
  if(n===0){caption.textContent="Your mailbox is waiting for its first letter.";if(mailbox3d)mailbox3d.setLetters(0);return;}
  caption.textContent=n===1?"A letter has arrived. Tap its envelope to open it after the reveal.":"Your letters are arriving. Tap any envelope after the reveal to read it.";
- if(mailbox3d)mailbox3d.setLetters(n);
+ if(mailbox3d)mailbox3d.setLetters(n,0,ownerMessages);
  host.setAttribute("aria-label",n+" "+(n===1?"letter":"letters")+" received. Individual 3D envelopes are waiting below the mailbox.");
 }
 function renderOwnerMessages(messages){
@@ -449,30 +449,46 @@ async function initMailbox3D(){
   mailboxView.addEventListener("pointerdown",pointerDown);mailboxView.addEventListener("pointermove",pointerMove);mailboxView.addEventListener("pointerup",pointerEnd);mailboxView.addEventListener("pointercancel",pointerEnd);
 
   const envelopeGroup=new THREE.Group();world.add(envelopeGroup);
-  const envelopePaper=mat(0xf5e5c9,.82),envelopeFlap=mat(0xd8b98e,.8),sealMat=mat(0xb84e50,.42,.08);
+  const envelopePalettes={
+   classic:{paper:0xfff0d5,flap:0xe5c99b,ink:0x805333,seal:0xb94e50,edge:0xc9a977},
+   rose:{paper:0xf4dce2,flap:0xe8bdca,ink:0x713b4d,seal:0xa83f61,edge:0xd59aaa},
+   midnight:{paper:0x253b5b,flap:0x354f74,ink:0xffe4b2,seal:0xd5a65f,edge:0x7289ad},
+   emerald:{paper:0x20584d,flap:0x327565,ink:0xe4f2d6,seal:0xd2b16e,edge:0x78a994},
+   lavender:{paper:0xeee7ff,flap:0xcfc0ef,ink:0x4d3d70,seal:0x9878bd,edge:0xc3b2e5},
+   sunset:{paper:0xffe2c5,flap:0xf1ad91,ink:0x713e32,seal:0xb95f49,edge:0xe7ad8e}
+  };
   const envelopeMeshes=[],raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   const sparkleGroup=new THREE.Group();world.add(sparkleGroup);
   const sparkleMat=new THREE.MeshStandardMaterial({color:0xf4cf91,emissive:0xd99b38,emissiveIntensity:1.4});
   const sparkles=[];for(let i=0;i<36;i++){const m=add(new THREE.SphereGeometry(.025+Math.random()*.025,8,6),sparkleMat,[0,0,0],[0,0,0],sparkleGroup);m.visible=false;sparkles.push({mesh:m,v:new THREE.Vector3((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5),life:0})}
   let revealActive=false,doorAngle=0,doorTarget=0;
   const pageSize=24;let totalLetters=0,letterPage=0,letterPageControl=null;
-  const setLetters=(n,page=0)=>{
+  const setLetters=(n,page=0,letterRecords=[])=>{
    totalLetters=Math.max(0,Math.floor(Number(n)||0));
    letterPage=Math.max(0,Math.min(Math.floor(page),Math.max(0,Math.ceil(totalLetters/pageSize)-1)));
-   for(const old of envelopeMeshes){old.traverse(part=>{if(part.geometry)part.geometry.dispose()})}
+   for(const old of envelopeMeshes){old.traverse(part=>{if(part.geometry)part.geometry.dispose();if(part.material&&!Array.isArray(part.material))part.material.dispose()})}
    envelopeGroup.clear();envelopeMeshes.length=0;
    const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+160;
    for(let local=0;local<count;local++){
-    const index=first+local,g=new THREE.Group();
-    const body=new THREE.Mesh(new RoundedBoxGeometry(.62,.42,.075),envelopePaper);body.castShadow=true;body.receiveShadow=true;g.add(body);
-    const flap=new THREE.Mesh(new THREE.ConeGeometry(.34,.25,3),envelopeFlap);flap.rotation.z=Math.PI;flap.rotation.x=Math.PI/2;flap.position.set(0,.03,.055);g.add(flap);
-    const seal=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),sealMat);seal.position.set(0,-.015,.105);g.add(seal);
-    const a=.55+(local%6)*.38,r=1.05+Math.floor(local/6)*.25;
-    const landX=Math.cos(a)*r,landZ=.25+Math.sin(a)*r*.75,landY=.415;
-    const startX=landX*.10,startZ=.32;
-    g.position.set(startX,8.0+(local%3)*.1,startZ);
-    g.rotation.set(0,(local%3-.8)*.06,(local%5-2)*.045);g.visible=false;
-    g.userData={letterIndex:index,spawnAt:startTime+local*390,started:false,velocityY:0,velocityX:(landX-startX)*.88,velocityZ:(landZ-startZ)*.88,angularVelocityX:-1.35+(local%3)*.08,angularVelocity:(local%5-2)*.5,landed:false,bounces:0,landY,landX,landZ};
+    const index=first+local,record=letterRecords[index]||{},style=String(record.letterStyle||record.style||"classic").toLowerCase(),palette=envelopePalettes[style]||envelopePalettes.classic;
+    const paper=mat(palette.paper,.76),flapMat=mat(palette.flap,.8),inkMat=new THREE.MeshStandardMaterial({color:palette.ink,roughness:.9}),edgeMat=mat(palette.edge,.62),sealMat=mat(palette.seal,.38,.08);
+    const g=new THREE.Group();
+    const body=new THREE.Mesh(new RoundedBoxGeometry(.72,.48,.085),paper);body.castShadow=true;body.receiveShadow=true;g.add(body);
+    const edge=new THREE.Mesh(new THREE.BoxGeometry(.70,.012,.018),edgeMat);edge.position.set(0,-.225,.047);g.add(edge);
+    const flap=new THREE.Mesh(new THREE.ConeGeometry(.37,.25,3),flapMat);flap.rotation.z=Math.PI;flap.rotation.x=Math.PI/2;flap.position.set(0,.035,.052);g.add(flap);
+    const greetingCanvas=document.createElement("canvas");greetingCanvas.width=512;greetingCanvas.height=128;
+    const greetingCtx=greetingCanvas.getContext("2d");greetingCtx.clearRect(0,0,512,128);greetingCtx.fillStyle="#"+palette.ink.toString(16).padStart(6,"0");greetingCtx.font="bold 48px Georgia";greetingCtx.textAlign="center";greetingCtx.textBaseline="middle";greetingCtx.fillText("Happy New Year",256,64);
+    const greetingTexture=new THREE.CanvasTexture(greetingCanvas);greetingTexture.colorSpace=THREE.SRGBColorSpace;
+    const greeting=new THREE.Mesh(new THREE.PlaneGeometry(.56,.14),new THREE.MeshBasicMaterial({map:greetingTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+    greeting.position.set(0,-.045,.052);g.add(greeting);
+    const seal=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12),sealMat);seal.scale.set(1,.78,.42);seal.position.set(.235,.135,.105);g.add(seal);
+    const sealMark=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),new THREE.MeshBasicMaterial({color:palette.ink}));sealMark.position.set(.235,.135,.13);g.add(sealMark);
+    // The envelope starts OUTSIDE the front mail slot, then travels forward and downward.
+    const landX=(local%2?-.95:.95)+(Math.floor(local/2)%3-.8)*.22,landZ=1.55+(Math.floor(local/3)%3)*.48,landY=.62;
+    const startX=local%2?-.12:.12,startZ=1.12;
+    g.position.set(startX,5.72+(local%3)*.09,startZ);
+    g.rotation.set(0,(local%3-.8)*.08,(local%5-2)*.045);g.visible=false;
+    g.userData={letterIndex:index,letterStyle:style,spawnAt:startTime+local*390,started:false,velocityY:-.15,velocityX:(landX-startX)*.52,velocityZ:(landZ-startZ)*.72,angularVelocityX:-1.05+(local%3)*.08,angularVelocity:(local%5-2)*.38,landed:false,bounces:0,landY,landX,landZ,greetingTexture};
     envelopeGroup.add(g);envelopeMeshes.push(g);
    }
    if(letterPageControl){
@@ -526,7 +542,7 @@ async function initMailbox3D(){
   animate();
   const resizeToCanvas=()=>{resize()};
   mailbox3d={renderer,scene,camera,observer,frame,resize:resizeToCanvas,setLetters,reveal:()=>{doorTarget=-Math.PI/1.9;revealActive=true;sparkles.forEach(p=>{p.mesh.visible=true;p.mesh.position.set((Math.random()-.5)*1.5,4.8+Math.random()*.6,.7);p.v.set((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5);p.life=1})},reset:()=>{yaw=0;pitch=0;distance=cameraDistance;applyView()}};
-  setLetters(Number($("ownerMessageTotal")?.textContent||0));
+  setLetters(Number($("ownerMessageTotal")?.textContent||0),0,ownerMessages);
  }catch(error){
   console.error("3D mailbox could not initialize:",error);
   threeHost.dataset.initError=String(error?.message||error);
