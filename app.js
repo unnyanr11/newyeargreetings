@@ -268,7 +268,7 @@ async function initMailbox3D(){
    if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx))openFallingLetter(idx)}
   };
   renderer.domElement.addEventListener("click",pickEnvelope);
-  const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+
   letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><div class="envelope-access-list" role="group" aria-label="Open a letter from this page"></div>';mailboxView.insertAdjacentElement("afterend",letterPageControl);
   letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1));
   letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1));
