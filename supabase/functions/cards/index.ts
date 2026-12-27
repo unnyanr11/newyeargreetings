@@ -20,7 +20,7 @@ async function limited(req:Request,scope:string,limit:number,windowSeconds=3600)
 function rateLimited(result:{allowed:boolean;unavailable:boolean},windowSeconds:number){
  return json({message:result.unavailable?"Security check temporarily unavailable. Please try again shortly.":"Too many requests. Please wait before trying again."},result.unavailable?503:429,{"Retry-After":String(windowSeconds)});
 }
-function clientClockOutOfRange(req:Request){const raw=req.headers.get("x-device-time");const deviceTime=raw===null?NaN:Number(raw);return !Number.isFinite(deviceTime)||Math.abs(Date.now()-deviceTime)>10*60*1000}
+function clientClockOutOfRange(req:Request){const raw=req.headers.get("x-device-time");const deviceTime=raw===null?NaN:Number(raw);return !Number.isFinite(deviceTime)||Math.abs(Date.now()-deviceTime)>60*60*1000}
 async function messageCount(id:number){const {count,error}=await db.from("mailbox_messages").select("id",{count:"exact",head:true}).eq("mailbox_id",id);if(error)throw error;return count??0}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
@@ -55,7 +55,7 @@ Deno.serve(async req=>{
   const {data:box,error}=await db.from("mailboxes").select("id,release_at").eq("owner_token_hash",hash).maybeSingle();
   if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Owner link is invalid or expired."},404);
   if(Date.now()<new Date(box.release_at).getTime())return json({message:"This letter is still sealed."},409);
-  if(clientClockOutOfRange(req))return json({message:"Your device clock must be within 10 minutes of internet time."},403);
+  if(clientClockOutOfRange(req))return json({message:"Your device clock must be within 1 hour of internet time."},403);
   const {data:letter,error:openError}=await db.from("mailbox_messages").update({opened_at:new Date().toISOString()}).eq("mailbox_id",box.id).eq("id",messageId).is("opened_at",null).select("id,sender_name,message,letter_style,opened_at").maybeSingle();
   if(openError){console.error("owner_letter_open",openError.code);return json({message:"This letter could not be opened. Please try again."},503)}
   if(!letter)return json({message:"This letter has already been opened and cannot be opened again."},409);
@@ -69,7 +69,6 @@ Deno.serve(async req=>{
   const {data:box,error}=await db.from("mailboxes").select("id,release_at").eq("owner_token_hash",hash).maybeSingle();
   if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Owner link is invalid or expired."},404);
   if(Date.now()<new Date(box.release_at).getTime())return json({message:"Letters cannot be deleted before the reveal."},409);
-  if(clientClockOutOfRange(req))return json({message:"Your device clock must be within 10 minutes of internet time."},403);
   const {data:deleted,error:deleteError}=await db.from("mailbox_messages").delete().eq("mailbox_id",box.id).eq("id",messageId).not("opened_at","is",null).select("id");
   if(deleteError){console.error("owner_letter_delete",deleteError.code);return json({message:"The letter could not be deleted. Please try again."},503)}
   if(!deleted?.length)return json({message:"This opened letter no longer exists."},404);
@@ -84,7 +83,6 @@ Deno.serve(async req=>{
   let total=0;try{total=await messageCount(box.id)}catch{return json({message:"Mailbox service unavailable."},503)}
   const summary={owner:true,id:box.public_id,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total};
   if(Date.now()<new Date(box.release_at).getTime())return json({...summary,released:false,summary:true});
-  if(clientClockOutOfRange(req))return json({...summary,released:false,clockMismatch:true,summary:true});
   if(requestUrl.searchParams.get("summary")==="1")return json({...summary,released:true,summary:true});
   const {data:messages,error:messageError}=await db.from("mailbox_messages").select("id,sender_name,letter_style,opened_at").eq("mailbox_id",box.id).order("id",{ascending:true}).limit(500);
   if(messageError)return json({message:"Messages could not be loaded."},503);
@@ -94,7 +92,6 @@ Deno.serve(async req=>{
  if(req.method==="GET"&&get){
   const {data:box,error}=await db.from("mailboxes").select("id,owner_name,release_at").eq("public_id",get[1]).maybeSingle();if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Mailbox not found."},404);
   if(Date.now()<new Date(box.release_at).getTime()){try{return json({released:false,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:await messageCount(box.id)})}catch{return json({released:false,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:null})}}
-  if(clientClockOutOfRange(req))return json({released:false,clockMismatch:true,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:await messageCount(box.id)});
   let total=0;try{total=await messageCount(box.id)}catch{return json({message:"Mailbox service unavailable."},503)}
   return json({released:true,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total,messages:[]})
  }

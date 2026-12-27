@@ -111,7 +111,9 @@ async function makeStoryFile(o){
   const bodyFont=square?25:37;ctx.font=bodyFont+"px Georgia,serif";ctx.fillStyle="#624a37";
   const bodyLines=mmWrapText(ctx,o.body||"I’ve opened my Midnight Mailbox for 2027. Send me a personal wish and make the year a little brighter.",cardW-120,square?3:4),bodyTop=titleTop+titleLines.length*titleLine+(square?28:44);
   bodyLines.forEach((line,i)=>ctx.fillText(line,width/2,bodyTop+i*bodyFont*1.42));
-  const ctaY=cardY+cardH-(square?58:82),ctaW=square?430:520,ctaH=square?58:72;
+  const bodyLastBaseline=bodyTop+Math.max(0,bodyLines.length-1)*bodyFont*1.42;
+  if(bodyLastBaseline+bodyFont*.35>ctaY-ctaH/2-(square?38:54))throw new Error("Invitation text is too long for the reserved button spacing. Shorten the message.");
+  const ctaY=cardY+cardH-(square?48:64),ctaW=square?430:520,ctaH=square?58:72;
   ctx.fillStyle=c[0];mmRoundRect(ctx,width/2-ctaW/2,ctaY-ctaH/2,ctaW,ctaH,ctaH/2);ctx.fill();
   ctx.fillStyle="#fff5df";ctx.font="bold "+(square?19:23)+"px Arial,sans-serif";ctx.textBaseline="middle";ctx.fillText("LEAVE YOUR WISH",width/2,ctaY+1);
   ctx.fillStyle="#fff2d4";ctx.font="italic "+(square?22:30)+"px Georgia,serif";ctx.textBaseline="alphabetic";ctx.fillText("A little message can make a big year.",width/2,height-(square?90:150));
@@ -288,8 +290,7 @@ function scheduleAtTrustedTime(releaseAt,callback){
  clearTimeout(releaseTimer);releaseTimer=null;
  const target=Date.parse(releaseAt);if(!Number.isFinite(target)||typeof callback!=="function")return;
  const arm=()=>{
-  if(!trustedClock){syncTrustedClock().then(arm).catch(()=>{releaseTimer=setTimeout(arm,300000)});return}
-  const remaining=target-trustedNow();
+  const remaining=target-Date.now();
   if(remaining<=0){releaseTimer=setTimeout(()=>{releaseTimer=null;callback()},30000);return}
   releaseTimer=setTimeout(arm,Math.min(remaining,2147480000));
  };
@@ -316,15 +317,15 @@ async function syncTrustedClock(){
  })().finally(()=>{clockSyncInFlight=null});
  return clockSyncInFlight;
 }
-const CLOCK_SKEW_TOLERANCE_MS=10*60*1000;
-function serverClockMismatchCopy(){return "Your phone clock differs from internet time by more than 10 minutes. Turn on automatic date and time, then refresh. Your New Year cards will stay sealed until the clocks are within range."}
+const CLOCK_SKEW_TOLERANCE_MS=60*60*1000;
+function serverClockMismatchCopy(){return "Your phone clock differs from internet time by more than 1 hour. Turn on automatic date and time, then refresh. Tap the letter again after correcting your device clock."}
 async function verifyClockForRelease(){
  try{
   const clock=await syncTrustedClock();
   const difference=Math.abs(clock.skew);
   if(difference>CLOCK_SKEW_TOLERANCE_MS){
    const minutes=Math.ceil(difference/60000);
-   return {ok:false,message:"Your phone clock differs from internet time by about "+minutes+" minutes. The allowed difference is 10 minutes. Turn on automatic date and time, then refresh. Your New Year cards will stay sealed until the clocks are within range."};
+   return {ok:false,message:"Your phone clock differs from internet time by about "+minutes+" minutes. The allowed difference is 1 hour. Turn on automatic date and time, then refresh. Tap the letter again after correcting your device clock."};
   }
   return {ok:true};
  }catch(error){
@@ -352,13 +353,12 @@ function localMidnightUtc(year,month,day,timeZone){
 }
 function scheduleVisitorNewYear(){
  clearTimeout(visitorCelebrationTimer);
- if(!trustedClock||Math.abs(trustedClock.skew)>CLOCK_SKEW_TOLERANCE_MS)return;
- const now=trustedNow(),p=zonedParts(now,zone),target=localMidnightUtc(2027,1,1,zone),seenKey="mm-visitor-new-year-2027:"+zone;
+ const now=Date.now(),p=zonedParts(now,zone),target=localMidnightUtc(2027,1,1,zone),seenKey="mm-visitor-new-year-2027:"+zone;
  let seen=false;try{seen=localStorage.getItem(seenKey)==="1"}catch{}
  if(seen)return;
  if(now>=target&&now<target+86400000){launchVisitorCelebration(seenKey);return}
  if(now<target){
-  visitorCelebrationTimer=setTimeout(()=>{syncTrustedClock().catch(()=>{})},Math.min(target-now,2147480000));
+  visitorCelebrationTimer=setTimeout(()=>{if(Date.now()>=target)launchVisitorCelebration(seenKey)},Math.min(target-now,2147480000));
  }
 }
 function launchVisitorCelebration(seenKey){
@@ -391,18 +391,6 @@ function launchVisitorCelebration(seenKey){
  const onKey=e=>{if(e.key==="Escape"&&!overlay.hidden)stop()};
  close?.addEventListener("click",stop);overlay.addEventListener("click",onBackdrop);document.addEventListener("keydown",onKey);window.addEventListener("resize",resize,{passive:true});resize();fireworksFrame=requestAnimationFrame(draw);
 }
-let trustedClockRetryTimer=null,trustedClockRefreshTimer=null;
-async function initializeTrustedClock(){
- const refresh=()=>syncTrustedClock().catch(()=>{});
- try{await syncTrustedClock()}
- catch(error){
-  toast("Verifying internet time… New Year celebrations will wait until time is verified.");
-  trustedClockRetryTimer=setInterval(async()=>{try{await syncTrustedClock();clearInterval(trustedClockRetryTimer);trustedClockRetryTimer=null}catch{}},15000);
- }
- if(!trustedClockRefreshTimer)trustedClockRefreshTimer=setInterval(refresh,60000);
- document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh()});
-}
-
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
 function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt:data.releaseAt,messageCount:data.messageCount,released:false};sessionStorage.setItem("mm:"+key,JSON.stringify({at:Date.now(),data:safe}))}catch{}}
 function count(n,owner=false){const v=Number(n??0),a=$(owner?"ownerMessageTotal":"messageTotal"),b=$(owner?"ownerMessageLabel":"messageTotalLabel");if(a)a.textContent=v.toLocaleString();if(b)b.textContent=v===1?"message received":"messages received"}
@@ -497,7 +485,7 @@ function renderFallbackLetters(total){
   const record=ownerMessages[index],alreadyOpened=!!record?.opened_at,canResume=alreadyOpened&&!!getOpenedLetterCache(record.id);
   letter.disabled=!ownerReleased||(alreadyOpened&&!canResume);
   if(alreadyOpened)letter.setAttribute("aria-label","Letter "+(index+1)+(canResume?" — continue reading":" — already opened"));
-  letter.addEventListener("click",()=>{if(ownerReleased&&(!alreadyOpened||canResume))openFallingLetter(index);else if(alreadyOpened)toast("This letter has already been opened.")});
+  letter.dataset.landed="false";letter.addEventListener("animationend",event=>{if(event.animationName==="owner-mail-fall"){letter.dataset.landed="true";letter.disabled=!ownerReleased||(alreadyOpened&&!canResume)}});letter.addEventListener("click",()=>{if(letter.dataset.landed!=="true"){toast("Wait for the letter to land on the ground.");return}if(ownerReleased&&(!alreadyOpened||canResume))openFallingLetter(index);else if(alreadyOpened)toast("This letter has already been opened.")});
   ground.append(letter);
  }
 }
@@ -513,7 +501,7 @@ function renderOwnerMessages(messages,updateScene=true){
  host.replaceChildren();
  const heading=document.createElement("h2");heading.textContent="Your New Year wishes";
  const summary=document.createElement("p");summary.className="owner-read-summary";
- summary.textContent="Open each letter once. Closing it permanently deletes it.";
+ summary.textContent="Tap a letter lying on the ground to open it. Each letter can be read only once.";
  const unread=ownerMessages.filter(message=>!message.opened_at).length;
  const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(unread);
  const latest=$("ownerLatestStatus");if(latest)latest.textContent=ownerMessages.some(message=>message.opened_at)?"Some letters opened":"Revealed";
@@ -535,10 +523,9 @@ async function syncOwnerRelease(data=null){
  const token=get(OWNER_TOKEN_KEY);if(!token||!mailboxId||currentPage!=="my-mailbox")return false;
  try{
   const d=data||await api("/owner/"+token);
-  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return false}
+
   if(!d.released)return false;
-  const clockCheck=await verifyClockForRelease();
-  if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return false}
+
   const wasReleased=ownerReleased;ownerReleased=true;
   clearTimeout(releaseTimer);releaseTimer=null;
   $("ownerStatus").textContent="Your messages are revealed.";
@@ -557,12 +544,13 @@ async function syncOwnerRelease(data=null){
 async function openFallingLetter(index=0){
  if(!mailboxId)return;
  const token=get(OWNER_TOKEN_KEY);if(!token){toast("Open your private mailbox link to continue.");return}
+ const clockCheck=await verifyClockForRelease();if(!clockCheck.ok){$("ownerError").textContent=clockCheck.message;toast("Time verification failed. The letter remains closed.");return}
  try{
   if(!ownerReleased){
    const d=await api("/owner/"+token);
-   if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
+
    if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
-   const clockCheck=await verifyClockForRelease();if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
+
    ownerReleased=true;ownerMessages=Array.isArray(d.messages)?d.messages:[];
    $("ownerStatus").textContent="Your messages are revealed."; $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
    renderFallbackLetters(ownerMessages.length);renderOwnerMessages(ownerMessages,false);mailbox3d?.setLetters(ownerMessages.length,0,ownerMessages);
@@ -642,7 +630,7 @@ async function refreshOwnerMailbox(){
  try{
   // Summary refreshes deliberately return only mailbox status and an exact message count.
   const d=await api("/owner/"+token+"?summary=1");
-  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
+
   const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
   if(Number.isFinite(next)&&next!==current){count(next,true);renderMailboxScene(next)}
   if(!d.released){
@@ -667,9 +655,8 @@ async function openOwner(id,initialData=null){
   if(!d||!d.ownerName||typeof d.released!=="boolean")throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
   $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
   count(d.messageCount,true);renderMailboxScene(d.messageCount);
-  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
+
   if(d.released){
-   const clockCheck=await verifyClockForRelease();
    if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
    ownerReleased=true;
    renderFallbackLetters(d.messageCount);
@@ -712,22 +699,9 @@ async function loadMailbox(id){
   $("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";
   count(d.messageCount);
   if(publicCounter)publicCounter.hidden=false;
-  if(d.clockMismatch){
-   $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
-   $("arrivalTitle").textContent="Your New Year cards are still sealed";
-   $("arrivalCopy").textContent=serverClockMismatchCopy();
-   const celebration=$("revealCelebration");if(celebration)celebration.hidden=true;
-   return;
-  }
+
   if(d.released){
-   const clockCheck=await verifyClockForRelease();
-   if(!clockCheck.ok){
-    $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
-    $("arrivalCopy").textContent=clockCheck.message;
-    $("arrivalTitle").textContent="Your New Year cards are still sealed";
-    const celebration=$("revealCelebration");if(celebration)celebration.hidden=true;
-    return;
-   }
+
    $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
    $("arrivalTitle").textContent="The New Year wishes have arrived";
    $("arrivalCopy").textContent="The mailbox has been revealed. The owner can open each letter once from their private mailbox.";
@@ -1135,12 +1109,12 @@ async function initMailbox3D(){
    if(!envelopeMeshes.length)return;
    const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
    raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(envelopeMeshes,true)[0];
-   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx)){const record=ownerMessages[idx],canResume=!!record?.opened_at&&!!getOpenedLetterCache(record.id);if(obj.userData.opened&&!canResume)toast("This letter has already been opened.");else openFallingLetter(idx)}}
+   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx)){if(obj.userData.landed!==true){toast("Wait for the letter to land on the ground.");return}const record=ownerMessages[idx],canResume=!!record?.opened_at&&!!getOpenedLetterCache(record.id);if(obj.userData.opened&&!canResume)toast("This letter has already been opened.");else openFallingLetter(idx)}}
   };
   renderer.domElement.addEventListener("click",pickEnvelope);
 
   letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";
-  letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><div class="envelope-access-list" role="group" aria-label="Open a letter from this page"></div>';
+  letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><p class="envelope-ground-hint">Tap an envelope only after it has landed on the ground.</p>';
   mailboxView.insertAdjacentElement("afterend",letterPageControl);
   letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1,ownerMessages));
   letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1,ownerMessages));
@@ -1241,5 +1215,5 @@ async function startWithSavedSession(){
  saveLastSession(restoreY);
  if(restoreY)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"instant"})));
 }
-initializeTrustedClock();
+
 startWithSavedSession();
