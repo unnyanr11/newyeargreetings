@@ -312,7 +312,22 @@ async function initMailbox3D(){
   letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1));
   mailbox3d={renderer,scene,camera,observer,frame,resize,setLetters,reveal:()=>{doorTarget=-Math.PI/1.9;revealActive=true;sparkles.forEach(p=>{p.mesh.visible=true;p.mesh.position.set((Math.random()-.5)*1.6,3.1+Math.random()*.7,.7);p.v.set((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*1.5);p.life=1})},reset:()=>{yaw=0;pitch=0;distance=8.6;mailboxView.style.removeProperty("--view-rotate-x");mailboxView.style.removeProperty("--view-rotate-y");mailboxView.style.removeProperty("--view-scale");applyView()}};
   setLetters(Number($("ownerMessageTotal")?.textContent||0));
- }catch(error){console.error("3D mailbox could not initialize:",error);threeHost.dataset.initError=String(error?.message||error);threeHost.classList.add("three-fallback");mailboxView.dataset.sceneFallback="true"}
+ }catch(error){
+  console.error("3D mailbox could not initialize:",error);
+  threeHost.dataset.initError=String(error?.message||error);
+  threeHost.classList.add("three-fallback");
+  mailboxView.dataset.sceneFallback="true";
+  // Keep the chalet fallback touch-rotatable even when WebGL or its CDN is unavailable.
+  if(!mailboxView.dataset.fallbackControls){
+   mailboxView.dataset.fallbackControls="ready";
+   let fallbackDrag=null,fallbackYaw=0,fallbackPitch=0;
+   mailboxView.addEventListener("pointerdown",e=>{if(e.target.closest("#ownerViewReset,.falling-mail"))return;fallbackDrag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:fallbackYaw,pitch:fallbackPitch};try{mailboxView.setPointerCapture(e.pointerId)}catch{}});
+   mailboxView.addEventListener("pointermove",e=>{if(!fallbackDrag||fallbackDrag.id!==e.pointerId)return;fallbackYaw=Math.max(-.85,Math.min(.85,fallbackDrag.yaw+(e.clientX-fallbackDrag.x)*.009));fallbackPitch=Math.max(-.28,Math.min(.28,fallbackDrag.pitch-(e.clientY-fallbackDrag.y)*.006));mailboxView.style.setProperty("--view-rotate-y",(fallbackYaw*42)+"deg");mailboxView.style.setProperty("--view-rotate-x",(fallbackPitch*48)+"deg")});
+   const stopFallbackDrag=e=>{if(fallbackDrag&&fallbackDrag.id===e.pointerId)fallbackDrag=null};
+   mailboxView.addEventListener("pointerup",stopFallbackDrag);mailboxView.addEventListener("pointercancel",stopFallbackDrag);
+   mailboxView.addEventListener("wheel",e=>{e.preventDefault();const scale=Math.max(.82,Math.min(1.2,Number(mailboxView.style.getPropertyValue("--view-scale")||1)-e.deltaY*.0005));mailboxView.style.setProperty("--view-scale",scale.toFixed(3))},{passive:false});
+  }
+ }
 }
 initMailbox3D();
 $("ownerViewReset")?.addEventListener("click",()=>{if(mailbox3d)mailbox3d.reset();else{mailboxView.style.removeProperty("--view-rotate-x");mailboxView.style.removeProperty("--view-rotate-y");mailboxView.style.removeProperty("--view-scale")}});
