@@ -45,7 +45,7 @@ function mmDrawEnvelope(ctx,cx,cy,scale,gold,ink,paper){
  ctx.restore();
 }
 function mailboxInvitationOptions(link,format="portrait",filename="midnight-mail-invitation.png"){
- return {kind:"invite",eyebrow:"A LITTLE NOTE FOR 2027",title:"Leave me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Send me a personal wish and make the year a little brighter.",footer:"A PERSONAL WISH. A FRESH NEW YEAR.",letterStyle:"classic",link,format,filename,shareText:format==="square"?publicMailboxShareText(link):"",shareTarget:format==="square"?"whatsapp":"instagram"};
+ return {kind:"invite",eyebrow:"A LITTLE NOTE FOR 2027",title:"Leave me a New Year wish",body:"Send me a personal New Year wish for 2027.",footer:"A PERSONAL WISH. A FRESH NEW YEAR.",letterStyle:"classic",link,format,filename,shareText:format==="square"?publicMailboxShareText(link):"",shareTarget:format==="square"?"whatsapp":"instagram"};
 }
 function mmDrawFirework(ctx,cx,cy,r,color,phase=0){
  ctx.save();ctx.translate(cx,cy);ctx.rotate(phase);ctx.lineCap="round";
@@ -104,16 +104,16 @@ async function makeStoryFile(o){
   ctx.strokeStyle=c[2];ctx.lineWidth=3;mmRoundRect(ctx,cardX+14,cardY+14,cardW-28,cardH-28,25);ctx.stroke();
   mmDrawRibbon(ctx,width/2,cardY+(square?58:80),square?330:390,square?52:62,c[2]);
   mmDrawEnvelope(ctx,width/2,cardY+(square?155:245),square?.75:1.12,c[2],c[0],"#fff4df");
-  const title=String(o.title||"Leave me a New Year wish"),titleFont=square?48:70;
+  const title=String(o.title||"Leave me a New Year wish"),titleFont=square?42:60;
   ctx.fillStyle=c[0];ctx.font="bold "+titleFont+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="alphabetic";
-  const titleLines=mmWrapText(ctx,title,cardW-100,2),titleTop=cardY+(square?260:425),titleLine=titleFont*1.12;
+  const titleLines=mmWrapText(ctx,title,cardW-100,2),titleTop=cardY+(square?205:355),titleLine=titleFont*1.12;
   titleLines.forEach((line,i)=>ctx.fillText(line,width/2,titleTop+i*titleLine));
-  const bodyFont=square?25:37;ctx.font=bodyFont+"px Georgia,serif";ctx.fillStyle="#624a37";
-  const bodyLines=mmWrapText(ctx,o.body||"I’ve opened my Midnight Mailbox for 2027. Send me a personal wish and make the year a little brighter.",cardW-120,square?3:4),bodyTop=titleTop+titleLines.length*titleLine+(square?28:44);
-  bodyLines.forEach((line,i)=>ctx.fillText(line,width/2,bodyTop+i*bodyFont*1.42));
-  const bodyLastBaseline=bodyTop+Math.max(0,bodyLines.length-1)*bodyFont*1.42;
-  const ctaY=cardY+cardH-(square?48:64),ctaW=square?430:520,ctaH=square?58:72;
-  if(bodyLastBaseline+bodyFont*.35>ctaY-ctaH/2-(square?38:54))throw new Error("Invitation text is too long for the reserved button spacing. Shorten the message.");
+  const bodyFont=square?22:32;ctx.font=bodyFont+"px Georgia,serif";ctx.fillStyle="#624a37";
+  const bodyLines=mmWrapText(ctx,o.body||"Send me a personal New Year wish for 2027.",cardW-120,square?2:3),bodyTop=titleTop+titleLines.length*titleLine+(square?16:26);
+  bodyLines.forEach((line,i)=>ctx.fillText(line,width/2,bodyTop+i*bodyFont*1.38));
+  const bodyLastBaseline=bodyTop+Math.max(0,bodyLines.length-1)*bodyFont*1.38;
+  const ctaY=cardY+cardH-(square?45:58),ctaW=square?430:520,ctaH=square?58:72;
+  if(bodyLastBaseline+bodyFont*.35>ctaY-ctaH/2-(square?24:36))throw new Error("Invitation text is too long for the reserved button spacing. Shorten the message.");
   ctx.fillStyle=c[0];mmRoundRect(ctx,width/2-ctaW/2,ctaY-ctaH/2,ctaW,ctaH,ctaH/2);ctx.fill();
   ctx.fillStyle="#fff5df";ctx.font="bold "+(square?19:23)+"px Arial,sans-serif";ctx.textBaseline="middle";ctx.fillText("LEAVE YOUR WISH",width/2,ctaY+1);
   ctx.fillStyle="#fff2d4";ctx.font="italic "+(square?22:30)+"px Georgia,serif";ctx.textBaseline="alphabetic";ctx.fillText("A little message can make a big year.",width/2,height-(square?90:150));
