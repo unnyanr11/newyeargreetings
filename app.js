@@ -363,7 +363,7 @@ async function openFallingLetter(index=0){
  const token=get(OWNER_TOKEN_KEY);
  if(!token){toast("Open your private mailbox link to continue.");return}
  try{
-  const d=await api("/owner/"+token);
+  const d=initialData||await api("/owner/"+token);
   if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
   const clockCheck=await verifyClockForRelease();
@@ -430,7 +430,7 @@ async function refreshOwnerMailbox(){
  }catch(e){$("ownerError").textContent="Live refresh is temporarily unavailable. We will retry automatically."}
 }
 function scheduleOwnerReveal(releaseAt){if(ownerReleased||currentPage!=="my-mailbox"||!releaseAt)return;scheduleAtTrustedTime(releaseAt,()=>{if(currentPage==="my-mailbox"&&document.visibilityState==="visible")refreshOwnerMailbox()})}
-async function openOwner(id){
+async function openOwner(id,initialData=null){
  mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());
  $("ownerError").textContent="";$("ownerStatus").textContent="Checking your mailbox…";
  try{
@@ -521,7 +521,7 @@ async function loadMailbox(id){
   }
  }
 }
-async function route(){const path=location.pathname.replace(/\/+$/,"")||"/";const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){const token=path.split("/")[2];if(token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)){try{const d=await api("/owner/"+token);set(OWNER_KEY,d.id);set(OWNER_TOKEN_KEY,token);await openOwner(d.id)}catch(e){showOnly("my-mailbox");$("ownerError").textContent=e.message}}else navigate("/",true);return}if(path==="/dashboard"||path==="/my-mailbox"){const id=get(OWNER_KEY);if(id){if(path==="/dashboard")navigate("/my-mailbox",true);await openOwner(id);return}navigate("/",true);toast("Create a mailbox on this browser first.");return}if(path==="/create"){showOnly("home");$("shareResult").hidden=true;$("formError").textContent="";if(!$("creatorDialog").open)$("creatorDialog").showModal();return}if(path==="/how"){showOnly("how");window.scrollTo({top:0,behavior:"instant"});return}showOnly("home")}
+async function route(){const path=location.pathname.replace(/\/+$/,"")||"/";const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){const token=path.split("/")[2];if(token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)){try{const d=await api("/owner/"+token);set(OWNER_KEY,d.id);set(OWNER_TOKEN_KEY,token);await openOwner(d.id,d)}catch(e){showOnly("my-mailbox");$("ownerError").textContent=e.message}}else navigate("/",true);return}if(path==="/dashboard"||path==="/my-mailbox"){const id=get(OWNER_KEY);if(id){if(path==="/dashboard")navigate("/my-mailbox",true);await openOwner(id);return}navigate("/",true);toast("Create a mailbox on this browser first.");return}if(path==="/create"){showOnly("home");$("shareResult").hidden=true;$("formError").textContent="";if(!$("creatorDialog").open)$("creatorDialog").showModal();return}if(path==="/how"){showOnly("how");window.scrollTo({top:0,behavior:"instant"});return}showOnly("home")}
 $("mailboxForm").addEventListener("submit",e=>{e.preventDefault();createMailbox()});
 function draftKey(id){return "mm-draft:"+id}
 function saveDraft(){if(!mailboxId)return;const draft={sender:$("messageSender").value,message:$("messageText").value,style:document.querySelector('input[name="letterStyle"]:checked')?.value||"classic"};try{localStorage.setItem(draftKey(mailboxId),JSON.stringify(draft));$("draftNote").textContent="Draft saved on this device."}catch{$("draftNote").textContent="Draft could not be saved on this device."}}
