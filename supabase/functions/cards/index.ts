@@ -24,7 +24,7 @@ function clientClockOutOfRange(req:Request){const raw=req.headers.get("x-device-
 async function messageCount(id:number){const {count,error}=await db.from("mailbox_messages").select("id",{count:"exact",head:true}).eq("mailbox_id",id);if(error)throw error;return count??0}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
- const path=new URL(req.url).pathname;if(Number(req.headers.get("content-length")||0)>4096)return json({message:"Request too large."},413);
+ const requestUrl=new URL(req.url);const path=requestUrl.pathname;if(Number(req.headers.get("content-length")||0)>4096)return json({message:"Request too large."},413);
  if(req.method==="POST"&&/\/mailboxes\/?$/.test(path)){
   const gate=await limited(req,"mailbox-create",5,3600);if(!gate.allowed)return rateLimited(gate,3600);
   let body:any;try{body=await req.json()}catch{return json({message:"Invalid JSON."},400)}
@@ -69,8 +69,10 @@ Deno.serve(async req=>{
   const {data:box,error}=await db.from("mailboxes").select("id,public_id,owner_name,release_at").eq("owner_token_hash",hash).maybeSingle();
   if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Owner link is invalid or expired."},404);
   let total=0;try{total=await messageCount(box.id)}catch{return json({message:"Mailbox service unavailable."},503)}
-  if(Date.now()<new Date(box.release_at).getTime())return json({owner:true,released:false,id:box.public_id,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total});
-  if(clientClockOutOfRange(req))return json({owner:true,released:false,clockMismatch:true,id:box.public_id,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total});
+  const summary={owner:true,id:box.public_id,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total};
+  if(Date.now()<new Date(box.release_at).getTime())return json({...summary,released:false,summary:true});
+  if(clientClockOutOfRange(req))return json({...summary,released:false,clockMismatch:true,summary:true});
+  if(requestUrl.searchParams.get("summary")==="1")return json({...summary,released:true,summary:true});
   const {data:messages,error:messageError}=await db.from("mailbox_messages").select("sender_name,message,letter_style").eq("mailbox_id",box.id).order("id",{ascending:true}).limit(500);
   if(messageError)return json({message:"Messages could not be loaded."},503);
   return json({owner:true,released:true,id:box.public_id,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total,messages:messages||[]});
