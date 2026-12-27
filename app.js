@@ -197,17 +197,37 @@ async function initMailbox3D(){
   const dark=new THREE.MeshStandardMaterial({color:0x43232c,roughness:.5});
   const gold=new THREE.MeshStandardMaterial({color:0xe8b65f,roughness:.45,metalness:.2});
   const snow=new THREE.MeshStandardMaterial({color:0xe5edf0,roughness:.92});
+  const chaletWood=new THREE.MeshStandardMaterial({color:0x80502f,roughness:.78});
+  const chaletWoodLight=new THREE.MeshStandardMaterial({color:0xa66b3d,roughness:.72});
+  const chaletTrim=new THREE.MeshStandardMaterial({color:0xd6a65f,roughness:.48,metalness:.16});
+  const roofMat=new THREE.MeshStandardMaterial({color:0x493b39,roughness:.86});
+  const snowRoof=new THREE.MeshStandardMaterial({color:0xf1f5f4,roughness:.95});
   const post=new THREE.Mesh(new RoundedBoxGeometry(.2,2.55,.2,4,.045),wood);post.position.set(0,1.28,0);post.castShadow=true;post.receiveShadow=true;scene.add(post);
-  const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,1.28,1.12,8,.22),red);body.position.set(0,3.05,0);body.castShadow=true;body.receiveShadow=true;scene.add(body);
-  const roof=new THREE.Mesh(new RoundedBoxGeometry(2.18,.32,1.2,8,.15),roofMat);roof.position.set(0,3.77,0);scene.add(roof);
-  const slot=new THREE.Mesh(new RoundedBoxGeometry(.86,.12,.035,6,.055),dark);slot.position.set(0,3.34,.574);scene.add(slot);
-  const doorPivot=new THREE.Group();doorPivot.position.set(0,3.28,.59);scene.add(doorPivot);const mailboxDoor=new THREE.Mesh(new RoundedBoxGeometry(1.15,.48,.055,6,.035),roofMat);mailboxDoor.position.set(0,-.25,.015);mailboxDoor.castShadow=true;doorPivot.add(mailboxDoor);let doorTarget=0,doorAngle=0;
-  const flagStem=new THREE.Mesh(new RoundedBoxGeometry(.09,.72,.09,4,.035),gold);flagStem.position.set(1.08,3.48,.05);scene.add(flagStem);
-  const flag=new THREE.Mesh(new RoundedBoxGeometry(.48,.24,.09,4,.06),gold);flag.position.set(1.29,3.72,.05);scene.add(flag);
+  // Alpine chalet mailbox body and timber front.
+  const body=new THREE.Mesh(new RoundedBoxGeometry(2.02,1.26,1.08,8,.12),chaletWood);body.position.set(0,3.03,0);body.castShadow=true;body.receiveShadow=true;scene.add(body);
+  const frontPanel=new THREE.Mesh(new THREE.BoxGeometry(1.82,1.08,.035),chaletWoodLight);frontPanel.position.set(0,3.04,.557);scene.add(frontPanel);
+  // Gabled timber face.
+  const gableShape=new THREE.Shape();gableShape.moveTo(-.98,0);gableShape.lineTo(.98,0);gableShape.lineTo(0,.78);gableShape.closePath();
+  const gable=new THREE.Mesh(new THREE.ShapeGeometry(gableShape),chaletWood);gable.position.set(0,3.62,.555);gable.material.side=THREE.DoubleSide;gable.castShadow=true;scene.add(gable);
+  const beamMat=chaletTrim;
+  for(const [x,rot] of [[-.49,-.56],[.49,.56]]){
+   const beam=new THREE.Mesh(new RoundedBoxGeometry(.09,1.42,.09,4,.025),beamMat);beam.position.set(x,4.02,.62);beam.rotation.z=rot;scene.add(beam);
+   const roofPanel=new THREE.Mesh(new RoundedBoxGeometry(1.35,.16,1.34,4,.05),roofMat);roofPanel.position.set(x,4.08,-.02);roofPanel.rotation.z=rot;roofPanel.castShadow=true;scene.add(roofPanel);
+   const snowCap=new THREE.Mesh(new RoundedBoxGeometry(1.42,.11,1.4,4,.05),snowRoof);snowCap.position.set(x,4.18,-.02);snowCap.rotation.z=rot;scene.add(snowCap);
+  }
+  const ridge=new THREE.Mesh(new RoundedBoxGeometry(.14,.16,1.42,4,.06),chaletTrim);ridge.position.set(0,4.46,-.02);scene.add(ridge);
+  // Mail slot and brass nameplate on the front.
+  const slot=new THREE.Mesh(new RoundedBoxGeometry(.86,.13,.045,6,.06),dark);slot.position.set(0,3.27,.59);scene.add(slot);
+  const slotTrim=new THREE.Mesh(new RoundedBoxGeometry(.98,.22,.035,6,.06),chaletTrim);slotTrim.position.set(0,3.27,.575);scene.add(slotTrim);slot.position.z=.61;
+  const doorPivot=new THREE.Group();doorPivot.position.set(0,3.19,.625);scene.add(doorPivot);
+  const mailboxDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.18,.045,6,.035),chaletWoodLight);mailboxDoor.position.set(0,-.09,.015);mailboxDoor.castShadow=true;doorPivot.add(mailboxDoor);let doorTarget=0,doorAngle=0;
+  const flagStem=new THREE.Mesh(new RoundedBoxGeometry(.07,.58,.07,4,.025),chaletTrim);flagStem.position.set(1.02,3.47,.05);scene.add(flagStem);
+  const flag=new THREE.Mesh(new RoundedBoxGeometry(.38,.2,.07,4,.045),new THREE.MeshStandardMaterial({color:0xb94e43,roughness:.45}));flag.position.set(1.18,3.73,.05);scene.add(flag);
   const labelCanvas=document.createElement("canvas");labelCanvas.width=512;labelCanvas.height=160;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="#ffe0ad";ctx.font="bold 88px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("2027",256,82);
   const labelTexture=new THREE.CanvasTexture(labelCanvas);labelTexture.colorSpace=THREE.SRGBColorSpace;
-  const label=new THREE.Mesh(new THREE.PlaneGeometry(1.12,.35),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,3.02,.572);scene.add(label);
+  const plaque=new THREE.Mesh(new RoundedBoxGeometry(1.18,.42,.07,6,.06),chaletTrim);plaque.position.set(0,2.91,.61);scene.add(plaque);
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.29),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,2.91,.655);scene.add(label);
   const treeMat=new THREE.MeshStandardMaterial({color:0x183b39,roughness:1});
   const trunkMat=new THREE.MeshStandardMaterial({color:0x68452f,roughness:1});
   // A quieter winter garden: two framing pines leave the mailbox and falling letters unobstructed.
@@ -227,7 +247,7 @@ async function initMailbox3D(){
    const bank=new THREE.Mesh(new THREE.SphereGeometry(r,16,10),snow);bank.scale.y=.48;bank.position.set(x,.08,z);bank.receiveShadow=true;scene.add(bank);
   }
   const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
-  const group=new THREE.Group();group.add(body,roof,slot,flagStem,flag,label);scene.add(group);
+  const group=new THREE.Group();group.add(body,frontPanel,gable,slot,flagStem,flag,label);scene.add(group);
   scene.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
   const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
   resize();const observer=new ResizeObserver(resize);observer.observe(threeHost);
