@@ -13,7 +13,23 @@
 <section class="letter-screen" id="letterScreen" hidden><div class="letter-page"><p class="eyebrow">MIDNIGHT MAIL · 2027</p><div class="letter-illustration" aria-label="An illustrated red mailbox with a letter envelope" role="img"><div class="letter-stars">✦　✧　✦　·　✧</div><div class="scene-ground"></div><div class="scene-post"></div><div class="scene-mailbox"><div class="scene-flag"></div><div class="scene-slot"></div><span>2027</span></div><div class="scene-envelope"><div class="envelope-flap"></div><span>✉</span></div></div><h1 id="letterOwnerName">Your mailbox</h1><p class="letter-copy">Your New Year mailbox is ready. Your letters are waiting to arrive.</p><p class="letter-countdown" id="letterCountdown"></p><button class="button button-gold button-large" id="openLetterMailbox">View my mailbox →</button></div></section>
 <section class="owner-screen" id="ownerScreen" hidden>
   <div class="owner-shell">
-    <button class="owner-close" id="closeOwner" aria-label="Close mailbox dashboard" title="Close mailbox">×</button>
+    <div class="owner-menu-wrap">
+      <button class="owner-menu-trigger" id="ownerMenuToggle" type="button" aria-label="Open mailbox menu" aria-expanded="false" aria-controls="ownerMenuPanel">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="owner-menu-panel" id="ownerMenuPanel" role="menu" hidden>
+        <button type="button" role="menuitem" data-owner-menu-action="connect"><span aria-hidden="true">🌍</span><span><strong>Connect</strong><small>Instagram & WhatsApp</small></span></button>
+        <button type="button" role="menuitem" data-owner-menu-action="links"><span aria-hidden="true">🔗</span><span><strong>My Links</strong><small>Public & private mailbox links</small></span></button>
+      </div>
+    </div>
+    <section class="owner-utility-modal" id="ownerUtilityModal" hidden aria-hidden="true">
+      <div class="owner-utility-card" role="dialog" aria-modal="true" aria-labelledby="ownerUtilityTitle">
+        <button class="owner-utility-close" id="ownerUtilityClose" type="button" aria-label="Close popup">×</button>
+        <p class="eyebrow">MIDNIGHT MAIL · 2027</p>
+        <h2 id="ownerUtilityTitle">Connect</h2>
+        <div class="owner-utility-content" id="ownerUtilityContent"></div>
+      </div>
+    </section>
     <p class="arrival-label">YOUR MAILBOX</p>
     <h1 id="ownerGreeting">Your mailbox</h1>
     <section class="owner-mail-scene" id="ownerMailScene" aria-live="polite" aria-label="Your mailbox and received letters">
