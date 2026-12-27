@@ -4,7 +4,7 @@ document.addEventListener("click",e=>{const trigger=e.target instanceof Element?
 setTimeout(()=>{try{showGlobalFriendsPopup("welcome")}catch(error){console.error("Welcome popup failed to open:",error)}},900);
 const $=id=>document.getElementById(id),zone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 const headers={Accept:"application/json","Content-Type":"application/json",apikey:API_KEY},OWNER_KEY="midnight-mail-owner-v1",BROWSER_KEY="midnight-mail-browser-v1",OWNER_TOKEN_KEY="midnight-mail-owner-token-v1";
-let mailboxId=null,toastTimer=null,currentPage="",pendingMailboxId=null,ownerMessages=[],ownerPollTimer=null,ownerReleased=false;
+let mailboxId=null,toastTimer=null,currentPage="",pendingMailboxId=null,ownerMessages=[],ownerPollTimer=null,ownerReleaseTimer=null,ownerReleased=false;
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
 function browserId(){let id=get(BROWSER_KEY);if(!id){id=crypto.randomUUID();if(!set(BROWSER_KEY,id))throw Error("Enable browser storage to create your mailbox.")}return id}
 function toast(s){const t=$("toast");if(!t)return;t.textContent=s;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2500)}
@@ -116,6 +116,17 @@ async function api(path,options={}){const r=await fetch(API_BASE+path,{...option
 const TRUSTED_CLOCK_KEY="mm-trusted-clock-v1";
 let trustedClock=null,clockSyncInFlight=null,visitorCelebrationTimer=null,fireworksFrame=0,fireworksResize=null;
 function trustedNow(){if(!trustedClock)throw new Error("Internet time has not been verified.");return trustedClock.serverAtAnchor+(performance.now()-trustedClock.perfAnchor)}
+function scheduleAtTrustedTime(releaseAt,callback){
+ clearTimeout(ownerReleaseTimer);ownerReleaseTimer=null;
+ const target=Date.parse(releaseAt);if(!Number.isFinite(target)||typeof callback!=="function")return;
+ const arm=()=>{
+  if(!trustedClock){syncTrustedClock().then(arm).catch(()=>{ownerReleaseTimer=setTimeout(arm,300000)});return}
+  const remaining=target-trustedNow();
+  if(remaining<=0){ownerReleaseTimer=setTimeout(()=>{ownerReleaseTimer=null;callback()},250);return}
+  ownerReleaseTimer=setTimeout(arm,Math.min(remaining,2147480000));
+ };
+ arm();
+}
 function formatClockSkew(ms){const seconds=Math.round(Math.abs(ms)/1000);return seconds<1?"less than a second":seconds+" second"+(seconds===1?"":"s")}
 async function syncTrustedClock(){
  if(clockSyncInFlight)return clockSyncInFlight;
@@ -153,13 +164,14 @@ async function verifyClockForRelease(){
  }
 }
 function holdOwnerRevealForClock(message){
+ clearTimeout(ownerReleaseTimer);ownerReleaseTimer=null;
  ownerReleased=false;ownerMessages=[];
  $("ownerStatus").textContent=message;
  $("ownerRevealButton").hidden=true;$("ownerShareActions").hidden=true;
  $("ownerRevealedMessages").hidden=true;
  const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
  const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";
- startOwnerPolling();
+ clearTimeout(ownerReleaseTimer);ownerReleaseTimer=null;
 }
 function zonedParts(epoch, timeZone){
  const parts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(epoch));
@@ -408,7 +420,7 @@ async function refreshOwnerMailbox(){
    const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
    if(next!==current){count(next,true);renderMailboxScene(next)}
    $("ownerStatus").textContent="Your mailbox is sealed. Your messages will appear here when the reveal opens.";
-   startOwnerPolling();
+   startOwnerPolling(d.releaseAt);
    return;
   }
   clearInterval(ownerPollTimer);ownerPollTimer=null;
@@ -417,7 +429,7 @@ async function refreshOwnerMailbox(){
   if(messages.length!==ownerMessages.length){ownerMessages=messages;count(d.messageCount,true);renderMailboxScene(d.messageCount);renderOwnerMessages(messages)}
  }catch(e){$("ownerError").textContent="Live refresh is temporarily unavailable. We will retry automatically."}
 }
-function startOwnerPolling(){if(ownerPollTimer||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;ownerPollTimer=setInterval(refreshOwnerMailbox,300000)}
+function startOwnerPolling(releaseAt){if(ownerReleased||currentPage!=="my-mailbox"||!releaseAt)return;scheduleAtTrustedTime(releaseAt,()=>{if(currentPage==="my-mailbox"&&document.visibilityState==="visible")refreshOwnerMailbox()})}
 async function openOwner(id){
  mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());
  $("ownerError").textContent="";$("ownerStatus").textContent="Checking your mailbox…";
@@ -443,7 +455,7 @@ async function openOwner(id){
    $("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;
    const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
    const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";
-   startOwnerPolling();
+   startOwnerPolling(d.releaseAt);
   }
  }catch(e){$("ownerStatus").textContent="Mailbox details are temporarily unavailable.";$("ownerError").textContent=e.message}
 }
@@ -491,6 +503,7 @@ async function loadMailbox(id){
    $("submissionPanel").hidden=false;
      $("revealedMessages").hidden=true;
    restoreDraft(id);updateLivePreview();
+   scheduleAtTrustedTime(d.releaseAt,()=>{if(currentPage==="mailbox"&&mailboxId===id)loadMailbox(id)});
   }
  }catch(e){
   const missing=e.status===404||/mailbox not found|mailbox does not exist|mailbox was not found/i.test(e.message);
