@@ -423,7 +423,7 @@ async function refreshOwnerMailbox(){
    scheduleOwnerReveal(d.releaseAt);
    return;
   }
-  clearInterval(ownerPollTimer);ownerPollTimer=null;
+  
   if(!ownerReleased){await syncOwnerRelease(d);return}
   const messages=Array.isArray(d.messages)?d.messages:[];
   if(messages.length!==ownerMessages.length){ownerMessages=messages;count(d.messageCount,true);renderMailboxScene(d.messageCount);renderOwnerMessages(messages)}
@@ -445,7 +445,7 @@ async function openOwner(id){
    const clockCheck=await verifyClockForRelease();
    if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
    ownerReleased=true;
-   clearInterval(ownerPollTimer);ownerPollTimer=null;
+   
    $("ownerStatus").textContent="Your messages are revealed.";
    $("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);
    $("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration();
