@@ -256,6 +256,14 @@ function openOwnerUtility(kind){
   title.textContent="My Links";
   content.append(utilityNode("p","owner-utility-intro","Your public link is for sharing. Keep your private owner link secret."));
   const token=get(OWNER_TOKEN_KEY),savedMailboxId=mailboxId||get(OWNER_KEY),publicLink=savedMailboxId?urlFor(savedMailboxId):"",privateLink=token?ownerUrl(token):"";
+   if(!savedMailboxId&&token){
+    content.append(utilityNode("p","owner-utility-intro","Loading your saved public mailbox link…"));
+    api("/owner/"+token).then(data=>{
+     if(!data?.id)throw Error("Your saved mailbox could not be identified. Reopen your private owner link once.");
+     mailboxId=data.id;set(OWNER_KEY,data.id);
+     if(!modal.hidden)openOwnerUtility("links");
+    }).catch(error=>{if(!modal.hidden)toast(error?.message||"Could not load your public mailbox link.")});
+   }
   const makeLinkCard=(label,description,value,privateMode)=>{
    const card=utilityNode("section","owner-link-entry");
    const heading=utilityNode("div","owner-link-entry-heading");
