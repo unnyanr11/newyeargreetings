@@ -894,7 +894,7 @@ $("whatsappShare")?.addEventListener("click",e=>{
 $("instagramShare")?.addEventListener("click",e=>{
  const button=e.currentTarget,link=$("shareUrl")?.value||"";
  if(!link){toast("Your public mailbox link is not available yet.");return}
- shareMailboxInvite(button,mailboxInvitationOptions(link,"portrait","midnight-mail-instagram-story.png"));
+ shareMailboxInvite(button,mailboxInvitationOptions(link,"portrait","midnight-mailbox-instagram-story.png"));
 });
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
