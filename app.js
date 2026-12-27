@@ -188,9 +188,16 @@ function launchVisitorCelebration(seenKey){
  const onKey=e=>{if(e.key==="Escape"&&!overlay.hidden)stop()};
  close?.addEventListener("click",stop);overlay.addEventListener("click",onBackdrop);document.addEventListener("keydown",onKey);window.addEventListener("resize",resize,{passive:true});resize();fireworksFrame=requestAnimationFrame(draw);
 }
+let trustedClockRetryTimer=null,trustedClockRefreshTimer=null;
 async function initializeTrustedClock(){
- try{await syncTrustedClock();setInterval(()=>syncTrustedClock().catch(()=>{}),60000)}
- catch(error){toast("Verifying internet time… New Year celebrations will wait until time is verified.");const retry=()=>syncTrustedClock().then(()=>{document.removeEventListener("visibilitychange",retry)}).catch(()=>{});document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")retry()});setTimeout(()=>syncTrustedClock().catch(()=>{}),15000)}
+ const refresh=()=>syncTrustedClock().catch(()=>{});
+ try{await syncTrustedClock()}
+ catch(error){
+  toast("Verifying internet time… New Year celebrations will wait until time is verified.");
+  trustedClockRetryTimer=setInterval(async()=>{try{await syncTrustedClock();clearInterval(trustedClockRetryTimer);trustedClockRetryTimer=null}catch{}},15000);
+ }
+ if(!trustedClockRefreshTimer)trustedClockRefreshTimer=setInterval(refresh,60000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh()});
 }
 
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
@@ -920,4 +927,5 @@ async function startWithSavedSession(){
  saveLastSession(restoreY);
  if(restoreY)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"instant"})));
 }
+initializeTrustedClock();
 startWithSavedSession();
