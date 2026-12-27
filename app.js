@@ -138,6 +138,7 @@ async function syncTrustedClock(){
  return clockSyncInFlight;
 }
 const CLOCK_SKEW_TOLERANCE_MS=10*60*1000;
+function serverClockMismatchCopy(){return "Your phone clock differs from internet time by more than 10 minutes. Turn on automatic date and time, then refresh. Your New Year cards will stay sealed until the clocks are within range."}
 async function verifyClockForRelease(){
  try{
   const clock=await syncTrustedClock();
@@ -326,6 +327,7 @@ async function syncOwnerRelease(data=null){
  const token=get(OWNER_TOKEN_KEY);if(!token||!mailboxId||currentPage!=="my-mailbox")return false;
  try{
   const d=data||await api("/owner/"+token);
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return false}
   if(!d.released)return false;
   const clockCheck=await verifyClockForRelease();
   if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return false}
@@ -350,6 +352,7 @@ async function openFallingLetter(index=0){
  if(!token){toast("Open your private mailbox link to continue.");return}
  try{
   const d=await api("/owner/"+token);
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
   const clockCheck=await verifyClockForRelease();
   if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
@@ -400,6 +403,7 @@ async function refreshOwnerMailbox(){
  if(!token||!mailboxId||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;
  try{
   const d=await api("/owner/"+token+"?summary=1");
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(!d.released){
    const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
    if(next!==current){count(next,true);renderMailboxScene(next)}
@@ -424,6 +428,7 @@ async function openOwner(id){
   if(!d||!d.ownerName||typeof d.released!=="boolean")throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
   $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
   count(d.messageCount,true);renderMailboxScene(d.messageCount);
+  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
   if(d.released){
    const clockCheck=await verifyClockForRelease();
    if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
@@ -460,6 +465,13 @@ async function loadMailbox(id){
   $("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";
   count(d.messageCount);
   if(publicCounter)publicCounter.hidden=false;
+  if(d.clockMismatch){
+   $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
+   $("arrivalTitle").textContent="Your New Year cards are still sealed";
+   $("arrivalCopy").textContent=serverClockMismatchCopy();
+   const celebration=$("revealCelebration");if(celebration)celebration.hidden=true;
+   return;
+  }
   if(d.released){
    const clockCheck=await verifyClockForRelease();
    if(!clockCheck.ok){
