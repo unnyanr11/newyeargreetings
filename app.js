@@ -195,6 +195,12 @@ async function runShareButton(button,action,loadingText="Opening…"){
 function downloadShareImage(file){
  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
 }
+async function shareMailboxInvite(button,options){
+ return runShareButton(button,async()=>{
+  const file=await getOrCreateShareImage(options);
+  await sharePreparedStoryFile(button,file,options);
+ },"Preparing image…");
+}
 async function sharePreparedStoryFile(button,file,o){
  if(!file)return;
  if(navigator.share&&navigator.canShare?.({files:[file]})){
@@ -332,14 +338,8 @@ async function openOwnerUtility(kind){
      instagram:mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png"),
      whatsapp:mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png")
     };
-    instagram.addEventListener("click",()=>runShareButton(instagram,async()=>{
-     const file=await getOrCreateShareImage(shareOptions.instagram);
-     await sharePreparedStoryFile(instagram,file,shareOptions.instagram);
-    },"Preparing image…"));
-    whatsapp.addEventListener("click",()=>runShareButton(whatsapp,async()=>{
-     const file=await getOrCreateShareImage(shareOptions.whatsapp);
-     await sharePreparedStoryFile(whatsapp,file,shareOptions.whatsapp);
-    },"Preparing image…"));
+    instagram.addEventListener("click",()=>shareMailboxInvite(instagram,shareOptions.instagram));
+    whatsapp.addEventListener("click",()=>shareMailboxInvite(whatsapp,shareOptions.whatsapp));
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
     shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
    }else card.append(heading,field,actions);
@@ -885,8 +885,17 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();$("messa
 $("closeCelebration")?.addEventListener("click",()=>{$("revealCelebration").hidden=true;document.body.classList.remove("new-year-reveal")});$("messageText").addEventListener("input",()=>{$("messageCount").textContent=$("messageText").value.length+" / 420";saveDraft();updateLivePreview()});$("messageSender").addEventListener("input",()=>{saveDraft();updateLivePreview()});document.querySelectorAll('input[name="letterStyle"]').forEach(x=>x.addEventListener("change",()=>{saveDraft();updateLivePreview()}));
 async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast("Link copied!")}catch{$(id).select();toast("Select and copy your link.")}}
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
-$("whatsappShare")?.addEventListener("click",e=>{e.preventDefault();const button=e.currentTarget,link=$("shareUrl")?.value||"";if(link)runShareButton(button,()=>shareMailboxWhatsApp(link,"midnight-mailbox-whatsapp.png"))});
-$("instagramShare")?.addEventListener("click",e=>{const button=e.currentTarget,link=$("shareUrl")?.value||"";runShareButton(button,()=>shareStoryImage(mailboxInvitationOptions(link,"portrait","midnight-mailbox-invite.png")))});
+$("whatsappShare")?.addEventListener("click",e=>{
+ e.preventDefault();
+ const button=e.currentTarget,link=$("shareUrl")?.value||"";
+ if(!link){toast("Your public mailbox link is not available yet.");return}
+ shareMailboxInvite(button,mailboxInvitationOptions(link,"square","midnight-mailbox-whatsapp.png"));
+});
+$("instagramShare")?.addEventListener("click",e=>{
+ const button=e.currentTarget,link=$("shareUrl")?.value||"";
+ if(!link){toast("Your public mailbox link is not available yet.");return}
+ shareMailboxInvite(button,mailboxInvitationOptions(link,"portrait","midnight-mail-instagram-story.png"));
+});
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerPageRefresh")?.addEventListener("click",()=>window.location.reload());
