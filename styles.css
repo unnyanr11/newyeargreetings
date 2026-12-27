@@ -774,3 +774,25 @@ body.visitor-celebrating{overflow:hidden}
 @keyframes visitor-celebration-enter{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:600px){.visitor-new-year-celebration{padding:16px}.visitor-celebration-content{padding:34px 20px;border-radius:22px}.visitor-celebration-content>p:not(.visitor-celebration-eyebrow){font-size:13px}}
 @media(prefers-reduced-motion:reduce){.visitor-celebration-content{animation:none}}
+
+/* One-time owner reading and shareable New Year Story templates. */
+.owner-letter-status{margin:8px 0 0!important;color:#6b5b49!important;font:12px/1.55 var(--sans)!important}
+.owner-message.is-read{opacity:.72}
+.owner-public-share{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding:15px;border:1px solid #d8b77a55;border-radius:14px;background:rgba(245,220,177,.07)}
+.owner-public-share p{width:100%;margin:0 0 4px;color:inherit;font-size:12px;font-weight:700}
+.owner-public-share .button{flex:1;min-width:160px}
+.share-template-note{display:block;margin:9px auto 0;max-width:440px;color:#77736e;text-align:center;font-size:10px;line-height:1.5}
+.individual-letter-share{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin:22px 0 8px}
+.individual-letter-share .button{flex:1;min-width:145px;font-size:11px}
+.letter-share-note{margin:0;color:#786a5d;font-size:10px;line-height:1.5}
+.letter-delete-confirmation{margin-top:22px;padding:20px;border:1px solid #b94e5066;border-radius:16px;background:linear-gradient(145deg,#fff8ed,#f1dfc9);box-shadow:0 12px 35px #5e342522}
+.letter-delete-confirmation[hidden]{display:none!important}
+.letter-delete-confirmation h3{margin:8px 0;color:#71343b;font:600 25px var(--serif)}
+.letter-delete-confirmation>p:not(.eyebrow){margin:8px auto 16px;color:#5e4b42;font:13px/1.65 var(--sans)}
+.letter-delete-actions{display:grid;gap:9px}
+.letter-delete-actions .button{width:100%;white-space:normal}
+.letter-delete-button{background:linear-gradient(105deg,#8e3944,#6f2634);color:#fff5e6}
+.letter-keep-button{background:#fffaf1}
+.letter-delete-error{min-height:0!important;margin:10px 0 0;color:#9d2936;font-size:11px}
+.individual-letter-card{max-height:min(90vh,820px)}
+@media(max-width:520px){.owner-public-share{padding:12px}.owner-public-share .button{min-width:100%;width:100%}.individual-letter-share{flex-direction:column}.individual-letter-share .button{width:100%}}
