@@ -112,8 +112,8 @@ async function makeStoryFile(o){
   const bodyLines=mmWrapText(ctx,o.body||"I’ve opened my Midnight Mailbox for 2027. Send me a personal wish and make the year a little brighter.",cardW-120,square?3:4),bodyTop=titleTop+titleLines.length*titleLine+(square?28:44);
   bodyLines.forEach((line,i)=>ctx.fillText(line,width/2,bodyTop+i*bodyFont*1.42));
   const bodyLastBaseline=bodyTop+Math.max(0,bodyLines.length-1)*bodyFont*1.42;
-  if(bodyLastBaseline+bodyFont*.35>ctaY-ctaH/2-(square?38:54))throw new Error("Invitation text is too long for the reserved button spacing. Shorten the message.");
   const ctaY=cardY+cardH-(square?48:64),ctaW=square?430:520,ctaH=square?58:72;
+  if(bodyLastBaseline+bodyFont*.35>ctaY-ctaH/2-(square?38:54))throw new Error("Invitation text is too long for the reserved button spacing. Shorten the message.");
   ctx.fillStyle=c[0];mmRoundRect(ctx,width/2-ctaW/2,ctaY-ctaH/2,ctaW,ctaH,ctaH/2);ctx.fill();
   ctx.fillStyle="#fff5df";ctx.font="bold "+(square?19:23)+"px Arial,sans-serif";ctx.textBaseline="middle";ctx.fillText("LEAVE YOUR WISH",width/2,ctaY+1);
   ctx.fillStyle="#fff2d4";ctx.font="italic "+(square?22:30)+"px Georgia,serif";ctx.textBaseline="alphabetic";ctx.fillText("A little message can make a big year.",width/2,height-(square?90:150));
