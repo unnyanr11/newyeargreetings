@@ -24,23 +24,39 @@ function drawStoryText(ctx,text,x,y,maxWidth,lineHeight,maxLines=9){
 }
 function escSvg(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))}
 function letterLines(v,max=43,limit=15){const words=String(v||"").trim().split(/\s+/),out=[];let line="";for(const word of words){const next=line?line+" "+word:word;if(next.length>max&&line){out.push(line);line=word;if(out.length>=limit)break}else line=next}if(line&&out.length<limit)out.push(line);if(words.join(" ")!==out.join(" "))out[out.length-1]=(out[out.length-1]||"").replace(/[.…]*$/,"")+"…";return out}
-function shareArtworkSvg(o){
+async function makeStoryFile(o){
  const square=o.format==="square",width=1080,height=square?1080:1920;
- const lines=letterLines(o.message,square?32:43,square?9:15),size=square?(lines.length>7?28:lines.length>5?32:37):(lines.length>12?32:lines.length>8?37:44);
- const message=lines.map(line=>'<p class="mm-share-message-line">'+escSvg(line)+'</p>').join("");
- const signature=escSvg(o.sender||"A friend");
  const palette=["classic","rose","midnight","emerald","lavender","sunset"].includes(o.letterStyle)?o.letterStyle:"classic";
- const framePad=square?"54px 54px 42px":"145px 70px 70px";
- const paperHeight=square?"610px":"1260px",paperPad=square?"34px 38px":"62px 58px";
- const heading=square?"48px":"66px",subtitle=square?"30px":"40px",greeting=square?"34px":"48px",signoff=square?"27px":"36px",senderSize=square?"30px":"40px",footer=square?"22px":"30px",envelope=square?"88px":"125px",greetGap=square?"28px":"52px",signGap=square?"34px":"70px";
  const palettes={classic:["#f5f0e7","#fff0d5","#e2c99f","#513b2b","#173653"],rose:["#f8edf0","#f4dce2","#dfb7c3","#713b4d","#713b4d"],midnight:["#101d32","#263a58","#657b9d","#fff0d2","#f0cf91"],emerald:["#102e2a","#1e5549","#78a994","#eff8df","#d7e8bd"],lavender:["#f7f3ff","#eee7ff","#cfc0ef","#4d3d70","#4d3d70"],sunset:["#fff5ed","#ffe2c5","#f1ad91","#713e32","#713e32"]};
- const colors=palettes[palette];
- const style=`.mm-share-card{--share-outer:${colors[0]};--share-paper:${colors[1]};--share-border:${colors[2]};--share-ink:${colors[3]};--share-heading:${colors[4]};box-sizing:border-box;width:${width}px;height:${height}px;padding:40px;background:var(--share-outer);color:var(--share-ink);font-family:Georgia,serif}.mm-share-frame{height:100%;border:3px solid var(--share-heading);position:relative;padding:${framePad};box-sizing:border-box}.mm-share-frame:before,.mm-share-frame:after{content:"";position:absolute;width:22px;height:22px;border-color:var(--share-heading)}.mm-share-frame:before{top:12px;left:12px;border-top:3px solid;border-left:3px solid}.mm-share-frame:after{right:12px;bottom:12px;border-right:3px solid;border-bottom:3px solid}.mm-share-heading{text-align:center;color:var(--share-heading);font-size:${heading};font-weight:700;line-height:1.1;margin:0}.mm-share-divider{width:52%;margin:${square?"20px auto 14px":"38px auto 28px"};border:0;border-top:2px solid var(--share-heading)}.mm-share-subtitle{text-align:center;font-size:${subtitle};margin:0 0 ${square?"24px":"52px"};color:var(--share-ink)}.mm-share-paper{height:${paperHeight};box-sizing:border-box;padding:${paperPad};background:var(--share-paper);border:1px solid var(--share-border);border-radius:16px;position:relative;box-shadow:0 8px 24px rgba(36,54,74,.10)}.mm-share-greeting{font-size:${greeting};font-style:italic;margin:0 0 ${greetGap}}.mm-share-envelope{position:absolute;right:35px;top:30px;width:${envelope};height:auto;opacity:.5}.mm-share-message-line{font-size:${size}px;line-height:1.4;margin:0 0 8px;overflow-wrap:anywhere}.mm-share-signoff{margin-top:${signGap};font-size:${signoff}}.mm-share-sender{font-size:${senderSize};font-weight:700;color:var(--share-heading);margin-top:12px}.mm-share-footer{text-align:center;font-size:${footer};font-style:italic;color:var(--share-ink);margin-top:${square?"24px":"78px"};letter-spacing:1px}`;
- const markup='<div xmlns="http://www.w3.org/1999/xhtml" class="mm-share-card"><style>'+style+'</style><div class="mm-share-frame"><h1 class="mm-share-heading">Midnight Mail</h1><hr class="mm-share-divider"/><p class="mm-share-subtitle">A New Year Message for You</p><section class="mm-share-paper"><p class="mm-share-greeting">Dear Friend,</p><svg class="mm-share-envelope" viewBox="0 0 130 95" aria-hidden="true"><path d="M8 18L120 5L125 78L15 91Z M8 18L70 54L120 5 M70 54L15 91" fill="none" stroke="#bba88d" stroke-width="5" stroke-linejoin="round"/><path d="M0 35Q35 20 62 37M-2 53Q32 38 60 55M0 71Q30 56 58 73" fill="none" stroke="#bba88d" stroke-width="4"/></svg>'+message+'<p class="mm-share-signoff">With warm wishes,</p><p class="mm-share-sender">'+signature+'</p></section><p class="mm-share-footer">A message delivered with care</p></div></div>';
- return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><foreignObject x="0" y="0" width="'+width+'" height="'+height+'">'+markup+'</foreignObject></svg>';
+ const colors=palettes[palette],canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Image export is unavailable.");
+ const outer=colors[0],paper=colors[1],border=colors[2],ink=colors[3],heading=colors[4];
+ ctx.fillStyle=outer;ctx.fillRect(0,0,width,height);ctx.strokeStyle=heading;ctx.lineWidth=3;ctx.strokeRect(40,40,width-80,height-80);
+ ctx.strokeStyle=heading;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(54,78);ctx.lineTo(54,54);ctx.lineTo(78,54);ctx.moveTo(width-78,height-54);ctx.lineTo(width-54,height-54);ctx.lineTo(width-54,height-78);ctx.stroke();
+ ctx.textAlign="center";ctx.fillStyle=heading;ctx.font="bold "+(square?50:68)+"px Georgia,serif";ctx.fillText("Midnight Mail",540,square?125:235);
+ ctx.strokeStyle=heading;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(270,square?165:285);ctx.lineTo(810,square?165:285);ctx.stroke();
+ ctx.fillStyle=ink;ctx.font=(square?30:40)+"px Georgia,serif";ctx.fillText("A New Year Message for You",540,square?215:355);
+ const px=square?82:90,py=square?270:450,pw=width-px*2,ph=square?570:1190;
+ ctx.fillStyle=paper;ctx.strokeStyle=border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(px,py,pw,ph,18);ctx.fill();ctx.stroke();
+ ctx.textAlign="left";ctx.fillStyle=ink;ctx.font="italic "+(square?35:48)+"px Georgia,serif";ctx.fillText("Dear Friend,",px+48,py+(square?82:105));
+ const ex=px+pw-(square?145:180),ey=py+35,ew=square?92:120;ctx.strokeStyle=border;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(ex,ey+10);ctx.lineTo(ex+ew,ey);ctx.lineTo(ex+ew+4,ey+68);ctx.lineTo(ex+8,ey+78);ctx.closePath();ctx.moveTo(ex,ey+10);ctx.lineTo(ex+ew/2,ey+48);ctx.lineTo(ex+ew,ey);ctx.moveTo(ex+ew/2,ey+48);ctx.lineTo(ex+8,ey+78);ctx.stroke();
+ const lines=letterLines(o.message,square?31:42,square?7:13),fontSize=square?(lines.length>6?29:34):(lines.length>10?34:40),lineHeight=fontSize*1.55,startY=py+(square?125:160);
+ ctx.fillStyle=ink;ctx.font=fontSize+"px Georgia,serif";lines.forEach((line,i)=>ctx.fillText(line,px+48,startY+i*lineHeight));
+ const signY=Math.min(py+ph-115,startY+lines.length*lineHeight+75);ctx.font=(square?26:34)+"px Georgia,serif";ctx.fillText("With warm wishes,",px+48,signY);
+ ctx.fillStyle=heading;ctx.font="bold "+(square?32:42)+"px Georgia,serif";ctx.fillText(String(o.sender||"A friend").slice(0,48),px+48,signY+(square?48:60));
+ ctx.textAlign="center";ctx.fillStyle=ink;ctx.font="italic "+(square?22:30)+"px Georgia,serif";ctx.fillText("A message delivered with care",540,height-(square?70:105));
+ const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed.")),"image/png"));
+ return new File([blob],o.filename||"midnight-mail.png",{type:"image/png"});
 }
-async function makeStoryFile(o){const square=o.format==="square",width=1080,height=square?1080:1920,url=URL.createObjectURL(new Blob([shareArtworkSvg(o)],{type:"image/svg+xml;charset=utf-8"}));try{const img=new Image();await new Promise((r,j)=>{img.onload=r;img.onerror=()=>j(new Error("Could not render letter image."));img.src=url});const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Image export unavailable.");ctx.drawImage(img,0,0,width,height);const blob=await new Promise(r=>canvas.toBlob(r,"image/png"));if(!blob)throw new Error("Could not create letter image.");return new File([blob],o.filename||"midnight-mail-letter.png",{type:"image/png"})}finally{URL.revokeObjectURL(url)}}
-async function shareStoryImage(o){try{const file=await makeStoryFile(o);if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Midnight Mail · New Year 2027",text:"A New Year message from Midnight Mail 💌"});return}const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);toast("Letter image saved. Add it to your Instagram Story.")}catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not create letter image.")}}
+async function shareStoryImage(o){
+ try{
+  const file=await makeStoryFile(o),shareText=o.shareText||"A New Year message from Midnight Mail 💌";
+  if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Midnight Mail · New Year 2027",text:shareText});return}
+  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);
+  if(o.shareText){shareWhatsApp(o.shareText);toast("Image saved. Attach it to the WhatsApp message before sending.")}
+  else toast("Image saved. Upload it to your Instagram Story and add the link sticker.");
+ }catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not prepare the sharing image.")}
+}
 async function shareLetterWhatsApp(letter){try{const file=await makeStoryFile({message:letter.message,sender:letter.sender_name||"A friend",letterStyle:letter.letter_style,format:"square",filename:"midnight-mail-letter-whatsapp.png"}),text="A New Year wish shared with me through Midnight Mail 💌";if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"Midnight Mail · New Year 2027",text});return}const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);shareWhatsApp(text);toast("Letter image saved. Attach it to your WhatsApp message.")}catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not prepare letter image.")}}
 function shareWhatsApp(text){window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener,noreferrer")}
 
@@ -127,7 +143,7 @@ function openOwnerUtility(kind){
     const instagram=utilityNode("button","button button-quiet","Share on Instagram");instagram.type="button";instagram.disabled=!value;
     instagram.addEventListener("click",()=>shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link:value,filename:"midnight-mailbox-instagram-story.png",layout:"portrait",shareText:publicMailboxShareText(value)}));
     const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!value;
-    whatsapp.addEventListener("click",()=>shareWhatsApp(publicMailboxShareText(value)));
+    whatsapp.addEventListener("click",()=>shareStoryImage({message:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal New Year wish!",sender:"Midnight Mail",letterStyle:"classic",filename:"midnight-mailbox-whatsapp.png",format:"square",shareText:publicMailboxShareText(value)}));
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
     shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
    }else card.append(heading,field,actions);
