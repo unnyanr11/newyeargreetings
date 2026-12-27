@@ -216,6 +216,7 @@ async function syncOwnerRelease(data=null){
   const d=data||await api("/owner/"+token);
   if(!d.released)return false;
   const wasReleased=ownerReleased;ownerReleased=true;
+  clearInterval(ownerPollTimer);ownerPollTimer=null;
   $("ownerStatus").textContent="Your messages are revealed.";
   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
   ownerMessages=Array.isArray(d.messages)?d.messages:[];
@@ -305,6 +306,7 @@ async function openOwner(id){
   $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
   count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);
   if(d.released){
+   clearInterval(ownerPollTimer);ownerPollTimer=null;
    $("ownerStatus").textContent="Your messages are revealed.";
    $("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);
    $("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration();
