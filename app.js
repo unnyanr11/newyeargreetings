@@ -177,7 +177,7 @@ function scheduleVisitorNewYear(){
  if(seen)return;
  if(now>=target&&now<target+86400000){launchVisitorCelebration(seenKey);return}
  if(now<target){
-  visitorCelebrationTimer=setTimeout(()=>{if(!trustedClock)return;const current=trustedNow();if(current>=target)launchVisitorCelebration(seenKey);else scheduleVisitorNewYear()},Math.min(target-now,2147480000));
+  visitorCelebrationTimer=setTimeout(()=>{syncTrustedClock().catch(()=>{})},Math.min(target-now,2147480000));
  }
 }
 function launchVisitorCelebration(seenKey){
