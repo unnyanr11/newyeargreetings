@@ -264,7 +264,7 @@ async function initMailbox3D(){
   const doorPivot=new THREE.Group();doorPivot.position.set(0,3.19,.65);chaletParts.add(doorPivot);
   const mailboxDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.18,.045,6,.035),chaletWoodLight);mailboxDoor.position.set(0,-.09,.015);mailboxDoor.castShadow=true;mailboxDoor.receiveShadow=true;doorPivot.add(mailboxDoor);let doorTarget=0,doorAngle=0;
   addPart(new RoundedBoxGeometry(.07,.58,.07,4,.025),chaletTrim,[1.02,3.47,.05]);
-  addPart(new RoundedBoxGeometry(.38,.2,.07,4,.045),redFlag,[1.18,3.73,.05]);
+  const flag=addPart(new RoundedBoxGeometry(.38,.2,.07,4,.045),redFlag,[1.18,3.73,.05]);
   const labelCanvas=document.createElement("canvas");labelCanvas.width=512;labelCanvas.height=160;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="#ffe0ad";ctx.font="bold 88px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("2027",256,82);
   const labelTexture=new THREE.CanvasTexture(labelCanvas);labelTexture.colorSpace=THREE.SRGBColorSpace;
