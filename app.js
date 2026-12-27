@@ -1,7 +1,7 @@
 const API_BASE="https://lzbtieafktfgscrainjz.supabase.co/functions/v1/cards",API_KEY="sb_publishable_4ntEuc6A1r7tcaAgAXkEDA_u-O4R2SE";
 // Register the primary mailbox action before optional UI initialization.
 document.addEventListener("click",e=>{const trigger=e.target instanceof Element?e.target.closest("[data-create-mailbox]"):null;if(trigger){e.preventDefault();showCreate()}});
-setTimeout(()=>{try{showGlobalFriendsPopup("welcome")}catch(error){console.error("Welcome popup failed to open:",error)}},900);
+setTimeout(()=>{try{if(!socialPopupState().welcomeDismissed)showGlobalFriendsPopup("welcome")}catch(error){console.error("Welcome popup failed to open:",error)}},900);
 const $=id=>document.getElementById(id),zone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 const headers={Accept:"application/json","Content-Type":"application/json",apikey:API_KEY},OWNER_KEY="midnight-mail-owner-v1",BROWSER_KEY="midnight-mail-browser-v1",OWNER_TOKEN_KEY="midnight-mail-owner-token-v1";
 let mailboxId=null,toastTimer=null,currentPage="",pendingMailboxId=null,ownerMessages=[],releaseTimer=null,ownerReleased=false;
@@ -541,8 +541,8 @@ function closeSocialPopup(){
 function showGlobalFriendsPopup(stage){
  const state=socialPopupState();
  const field=stage==="welcome"?"welcomeShown":stage==="created"?"createdShown":"letterShown";
- if(state[field])return;
- state[field]=true;saveSocialPopupState(state);
+ const dismissedField=stage==="welcome"?"welcomeDismissed":stage==="created"?"createdDismissed":"letterDismissed";
+ if(state[dismissedField])return;
  let el=$("globalFriendsPopup");
  if(!el){
   el=document.createElement("section");el.id="globalFriendsPopup";el.className="global-friends-popup";el.hidden=true;
@@ -552,7 +552,9 @@ function showGlobalFriendsPopup(stage){
   el.addEventListener("click",e=>{if(e.target===el)closeSocialPopup()});
   document.addEventListener("keydown",e=>{if(!el.hidden&&e.key==="Escape")closeSocialPopup()});
  }
- el.dataset.stage=stage;el.hidden=false;document.body.classList.add("social-popup-open");el.querySelector(".global-friends-close").focus();
+ el.dataset.stage=stage;el.hidden=false;document.body.classList.add("social-popup-open");
+ state[field]=true;saveSocialPopupState(state);
+ el.querySelector(".global-friends-close").focus();
 }
 function maybeShowCreatedSocialPopup(){const state=socialPopupState();if(state.welcomeDismissed&&!state.createdShown)showGlobalFriendsPopup("created")}
 function maybeShowLetterSocialPopup(){const state=socialPopupState();if(state.welcomeDismissed&&state.createdDismissed&&!state.letterShown)showGlobalFriendsPopup("letter")}
