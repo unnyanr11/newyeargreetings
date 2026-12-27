@@ -24,6 +24,7 @@ async function messageCount(id:number){const {count,error}=await db.from("mailbo
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  const path=new URL(req.url).pathname;if(Number(req.headers.get("content-length")||0)>4096)return json({message:"Request too large."},413);
+ if(req.method==="GET"&&/\/time\/?$/.test(path))return json({serverTime:Date.now(),utc:new Date().toISOString()});
  if(req.method==="POST"&&/\/mailboxes\/?$/.test(path)){
   const gate=await limited(req,"mailbox-create",5,3600);if(!gate.allowed)return rateLimited(gate,3600);
   let body:any;try{body=await req.json()}catch{return json({message:"Invalid JSON."},400)}
