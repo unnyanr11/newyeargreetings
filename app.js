@@ -11,6 +11,30 @@ function toast(s){const t=$("toast");if(!t)return;t.textContent=s;t.classList.ad
 function urlFor(id){return location.origin+"/mailbox/"+encodeURIComponent(id)}
 function ownerUrl(token){return location.origin+"/my-mailbox/"+encodeURIComponent(token)}
 
+function downloadMailboxLinks(format,publicLink,privateLink){
+ if(!publicLink||!privateLink){toast("Both mailbox links are not available yet.");return}
+ const content=["MIDNIGHT MAIL - YOUR MAILBOX LINKS","","PUBLIC MAILBOX LINK",publicLink,"","PRIVATE OWNER LINK",privateLink,"","SECURITY NOTICE","Keep your private owner link secret. Anyone with it can access your owner mailbox and messages."];
+ let blob,name;
+ if(format==="txt"){blob=new Blob([content.join("\r\n")],{type:"text/plain;charset=utf-8"});name="midnight-mail-mailbox-links.txt"}
+ else{
+  const safe=content.map(line=>line.replace(/[^\x20-\x7E]/g,"?")),lines=[];
+  for(const line of safe){if(!line){lines.push("");continue}let rest=line;while(rest.length>82){let cut=rest.lastIndexOf(" ",82);if(cut<1)cut=82;lines.push(rest.slice(0,cut));rest=rest.slice(cut).trimStart()}lines.push(rest)}
+  const esc=t=>t.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+  const commands=["BT","/F1 16 Tf","50 790 Td"];
+  lines.forEach((line,i)=>{if(i)commands.push("0 -19 Td");commands.push("("+esc(line)+") Tj");if(i===0)commands.push("/F1 11 Tf")});commands.push("ET");
+  const stream=commands.join("\n"),objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>","<< /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream"];
+  let pdf="%PDF-1.4\n";const offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(pdf.length);pdf+=(i+1)+" 0 obj\n"+objects[i]+"\nendobj\n"}const xref=pdf.length;pdf+="xref\n0 6\n0000000000 65535 f \n";for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,"0")+" 00000 n \n";pdf+="trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
+  blob=new Blob([pdf],{type:"application/pdf"});name="midnight-mail-mailbox-links.pdf";
+ }
+ const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.style.display="none";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast(format==="txt"?"TXT file downloaded.":"PDF file downloaded.");
+}
+function downloadCurrentMailboxLinks(format){
+ const publicLink=$("shareUrl")?.value||(mailboxId?urlFor(mailboxId):"");
+ const privateLink=$("shareOwnerUrl")?.value||(get(OWNER_TOKEN_KEY)?ownerUrl(get(OWNER_TOKEN_KEY)):"");
+ downloadMailboxLinks(format,publicLink,privateLink);
+}
+
+
 function closeOwnerMenu(){
  const panel=$("ownerMenuPanel"),button=$("ownerMenuToggle");
  if(panel)panel.hidden=true;
@@ -75,6 +99,11 @@ function openOwnerUtility(kind){
    makeLinkCard("Public mailbox link","Share this with friends, family and followers.",publicLink,false),
    makeLinkCard("Private owner link","Use this link to open your owner mailbox.",privateLink,true)
   );
+  const downloads=utilityNode("section","mailbox-downloads");
+  downloads.append(utilityNode("p","","Download both links for safekeeping"));
+  const downloadActions=utilityNode("div","mailbox-download-actions");
+  for(const format of ["txt","pdf"]){const button=utilityNode("button","button "+(format==="pdf"?"button-gold":"button-quiet"),"Download "+format.toUpperCase());button.type="button";button.addEventListener("click",()=>downloadMailboxLinks(format,publicLink,privateLink));downloadActions.append(button)}
+  downloads.append(downloadActions);content.append(downloads);
  }
  modal.hidden=false;modal.setAttribute("aria-hidden","false");document.body.classList.add("owner-utility-open");
  $("ownerUtilityClose")?.focus();
@@ -273,6 +302,7 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();$("messa
 $("closeCelebration")?.addEventListener("click",()=>{$("revealCelebration").hidden=true;document.body.classList.remove("new-year-reveal")});$("messageText").addEventListener("input",()=>{$("messageCount").textContent=$("messageText").value.length+" / 420";saveDraft();updateLivePreview()});$("messageSender").addEventListener("input",()=>{saveDraft();updateLivePreview()});document.querySelectorAll('input[name="letterStyle"]').forEach(x=>x.addEventListener("change",()=>{saveDraft();updateLivePreview()}));
 async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast("Link copied!")}catch{$(id).select();toast("Select and copy your link.")}}
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
+document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
 const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
