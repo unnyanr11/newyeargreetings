@@ -353,6 +353,7 @@ async function copy(id){try{await navigator.clipboard.writeText($(id).value);toa
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
+$("ownerScrollDown")?.addEventListener("click",()=>{const target=$("ownerStatsRow");if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})});
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
 const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
 let mailbox3d=null;
