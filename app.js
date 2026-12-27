@@ -189,9 +189,11 @@ async function initMailbox3D(){
   }
   class RoundedBoxGeometry extends THREE.BoxGeometry{constructor(w,h,d){super(w,h,d,3,3,3)}}
   const scene=new THREE.Scene();scene.background=null;
-  const camera=new THREE.PerspectiveCamera(36,1,.1,120);
-  const cameraDistance=15.0,targetY=3.0;
-  camera.position.set(0,5.15,cameraDistance);camera.lookAt(0,targetY,0);
+  const cameraFov=36,targetY=6.45;
+  const camera=new THREE.PerspectiveCamera(cameraFov,1,.1,160);
+  const fitDistance=()=>Math.max(13.5/(2*Math.tan(cameraFov*Math.PI/360)*.92),4.85/(Math.tan(cameraFov*Math.PI/360)*Math.max(.4,threeHost.clientWidth/Math.max(1,threeHost.clientHeight)))*1.08);
+  const cameraDistance=fitDistance();
+  camera.position.set(0,targetY+2.35,cameraDistance);camera.lookAt(0,targetY,0);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -205,8 +207,9 @@ async function initMailbox3D(){
   key.shadow.mapSize.set(1536,1536);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=8;key.shadow.camera.bottom=-3;key.shadow.bias=-.00035;scene.add(key);
   const rim=new THREE.DirectionalLight(0x8dbdff,1.4);rim.position.set(4,5,-5);scene.add(rim);
   const world=new THREE.Group();world.name="Complete rotating winter diorama";scene.add(world);
-  const add=(geo,mat,pos,rot,parent=world)=>{const m=new THREE.Mesh(geo,mat);m.position.set(pos[0],pos[1],pos[2]);if(rot)m.rotation.set(rot[0],rot[1],rot[2]);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
-  const between=(a,b,r,mat,parent=world)=>{const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va),len=dir.length();const m=add(new THREE.CylinderGeometry(r*.68,r,len,7),mat,[(va.x+vb.x)/2,(va.y+vb.y)/2,(va.z+vb.z)/2],null,parent);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return m};
+  let activeGroup=world;
+  const add=(geo,mat,pos,rot,parent=activeGroup)=>{const m=new THREE.Mesh(geo,mat);m.position.set(pos[0],pos[1],pos[2]);if(rot)m.rotation.set(rot[0],rot[1],rot[2]);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+  const between=(a,b,r,mat,parent=activeGroup)=>{const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va),len=dir.length();const m=add(new THREE.CylinderGeometry(r*.68,r,len,7),mat,[(va.x+vb.x)/2,(va.y+vb.y)/2,(va.z+vb.z)/2],null,parent);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return m};
   const mat=(color,roughness=.8,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
   const wood=mat(0x80502f,.82),woodLight=mat(0xa66b3d,.76),woodDark=mat(0x503321,.9),woodEdge=mat(0x623e28,.86);
   const brass=mat(0xd6a65f,.46,.18),roofWood=mat(0x49372e,.88),snow=mat(0xf0f4f0,.96),snowShade=mat(0xdce8ed,.92);
@@ -273,8 +276,8 @@ async function initMailbox3D(){
     add(new THREE.SphereGeometry(.055+(j%3)*.018,8,6),snow,[x+side*(.2+j*.035),y+.08,z+.035]);
    }
   };
-  makeBareTree(-2.43,-1.72,3.05,0);
-  makeBareTree(-1.48,-2.15,2.62,1);
+  makeBareTree(-2.43,-1.72,7.2,0);
+  makeBareTree(-1.48,-2.15,6.15,1);
 
   // One full snowy evergreen in the front-left corner.
   const pineX=-3.15,pineZ=.21;
@@ -300,22 +303,24 @@ async function initMailbox3D(){
 
   // Single vintage street lamp at the right side of the island.
   const lampX=3.18,lampZ=.68;
-  add(new THREE.CylinderGeometry(.045,.08,1.72,10),darkMetal,[lampX,1.18,lampZ]);
+  add(new THREE.CylinderGeometry(.045,.08,4.3,10),darkMetal,[lampX,2.50,lampZ]);
   add(new THREE.CylinderGeometry(.13,.11,.09,10),darkMetal,[lampX,.39,lampZ]);
-  add(new THREE.CylinderGeometry(.09,.045,.11,10),darkMetal,[lampX,2.03,lampZ]);
-  add(new THREE.BoxGeometry(.34,.38,.34),lanternGlass,[lampX,2.25,lampZ]);
-  for(const dx of [-.19,.19])for(const dz of [-.19,.19])add(new THREE.CylinderGeometry(.012,.012,.4,6),darkMetal,[lampX+dx,2.25,lampZ+dz]);
-  add(new THREE.ConeGeometry(.26,.2,4),darkMetal,[lampX,2.54,lampZ]);
-  add(new THREE.SphereGeometry(.045,8,6),gold,[lampX,2.66,lampZ]);
-  const lampGlow=new THREE.PointLight(0xffbf65,3.4,4.4);lampGlow.position.set(lampX,2.22,lampZ);world.add(lampGlow);
+  add(new THREE.CylinderGeometry(.09,.045,.11,10),darkMetal,[lampX,4.68,lampZ]);
+  add(new THREE.BoxGeometry(.34,.38,.34),lanternGlass,[lampX,4.91,lampZ]);
+  for(const dx of [-.19,.19])for(const dz of [-.19,.19])add(new THREE.CylinderGeometry(.012,.012,.4,6),darkMetal,[lampX+dx,4.91,lampZ+dz]);
+  add(new THREE.ConeGeometry(.26,.2,4),darkMetal,[lampX,5.20,lampZ]);
+  add(new THREE.SphereGeometry(.045,8,6),gold,[lampX,5.32,lampZ]);
+  const lampGlow=new THREE.PointLight(0xffbf65,3.4,4.4);lampGlow.position.set(lampX,4.88,lampZ);world.add(lampGlow);
 
   // Tall central wooden pole and forked braces supporting the mailbox high above the island.
-  add(new RoundedBoxGeometry(.25,3.92,.25),wood,[0,2.34,0]);
-  add(new RoundedBoxGeometry(.32,.13,.32),woodDark,[0,4.25,0]);
+  add(new RoundedBoxGeometry(.25,7.62,.25),wood,[0,4.19,0]);
+  add(new RoundedBoxGeometry(.32,.13,.32),woodDark,[0,8.04,0]);
   for(const side of [-1,1]){
-   between([0,3.83,0],[side*.53,4.43,0],.105,wood);
-   add(new RoundedBoxGeometry(.09,.09,.34),woodLight,[side*.32,4.15,0]);
+   between([0,7.55,0],[side*.53,8.18,0],.105,wood);
+   add(new RoundedBoxGeometry(.09,.09,.34),woodLight,[side*.32,7.86,0]);
   }
+  // Raise the complete mailbox housing on the longer post while preserving its true box proportions.
+  const mailboxHousing=new THREE.Group();world.add(mailboxHousing);mailboxHousing.position.y=3.72;activeGroup=mailboxHousing;
   // Mailbox is a genuinely volumetric chalet box with separate front, back and side boards.
   const boxBottom=4.28,boxTop=5.36,boxMid=(boxBottom+boxTop)/2;
   add(new RoundedBoxGeometry(1.78,1.08,1.10),wood,[0,boxMid,0]);
@@ -357,7 +362,7 @@ async function initMailbox3D(){
   add(new RoundedBoxGeometry(.19,.12,1.58),snow,[0,6.29,0]);
 
   // Front mail slot, 2027 plaque, two warm eave lamps and red flag.
-  const doorPivot=new THREE.Group();doorPivot.position.set(0,4.78,.66);world.add(doorPivot);
+  const doorPivot=new THREE.Group();doorPivot.position.set(0,4.78,.66);mailboxHousing.add(doorPivot);
   const frontDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.2,.045),woodLight);frontDoor.position.set(0,-.10,.02);frontDoor.castShadow=true;frontDoor.receiveShadow=true;doorPivot.add(frontDoor);
   for(const x of [-.38,.38])add(new THREE.SphereGeometry(.025,8,8),brass,[x,4.78,.70]);
   add(new RoundedBoxGeometry(.86,.07,.035),woodDark,[0,4.98,.63]);
@@ -390,6 +395,7 @@ async function initMailbox3D(){
   add(new THREE.SphereGeometry(.06,12,10),gold,[0,4.82,-.75]);
 
   // Keep all snowfall and distant stars in the night sky while the complete model orbits.
+  activeGroup=world;
   const stars=new THREE.Group();
   for(let i=0;i<90;i++){
    const dot=add(new THREE.SphereGeometry(.012+(i%4)*.006,6,5),new THREE.MeshBasicMaterial({color:i%5===0?0xffd994:0xc7d8e8}),[(Math.random()-.5)*15,1+Math.random()*8,-5-Math.random()*5],[0,0,0],stars);
@@ -435,7 +441,7 @@ async function initMailbox3D(){
   const keyControl=e=>{
    if(e.key==="ArrowLeft")yaw-=.18;else if(e.key==="ArrowRight")yaw+=.18;
    else if(e.key==="ArrowUp")pitch=Math.min(.24,pitch+.06);else if(e.key==="ArrowDown")pitch=Math.max(-.20,pitch-.06);
-   else if(e.key==="+"||e.key==="=")distance=Math.max(9.2,distance-.5);else if(e.key==="-")distance=Math.min(19,distance+.5);else return;
+   else if(e.key==="+"||e.key==="=")distance=Math.max(cameraDistance*.82,distance-1);else if(e.key==="-")distance=Math.min(cameraDistance*1.5,distance+1);else return;
    applyView();
   };
   mailboxView.addEventListener("keydown",keyControl);mailboxView.tabIndex=0;
@@ -464,7 +470,7 @@ async function initMailbox3D(){
     const a=.55+(local%6)*.38,r=1.05+Math.floor(local/6)*.25;
     const landX=Math.cos(a)*r,landZ=.25+Math.sin(a)*r*.75,landY=.415;
     const startX=landX*.10,startZ=.32;
-    g.position.set(startX,6.9+(local%3)*.1,startZ);
+    g.position.set(startX,13.6+(local%3)*.1,startZ);
     g.rotation.set(0,(local%3-.8)*.06,(local%5-2)*.045);g.visible=false;
     g.userData={letterIndex:index,spawnAt:startTime+local*390,started:false,velocityY:0,velocityX:(landX-startX)*.88,velocityZ:(landZ-startZ)*.88,angularVelocityX:-1.35+(local%3)*.08,angularVelocity:(local%5-2)*.5,landed:false,bounces:0,landY,landX,landZ};
     envelopeGroup.add(g);envelopeMeshes.push(g);
