@@ -796,3 +796,7 @@ body.visitor-celebrating{overflow:hidden}
 .letter-delete-error{min-height:0!important;margin:10px 0 0;color:#9d2936;font-size:11px}
 .individual-letter-card{max-height:min(90vh,820px)}
 @media(max-width:520px){.owner-public-share{padding:12px}.owner-public-share .button{min-width:100%;width:100%}.individual-letter-share{flex-direction:column}.individual-letter-share .button{width:100%}}
+
+/* Social share artwork export controls */
+.share-template-note{display:block;line-height:1.55;margin-top:10px;color:var(--muted,#b7b2aa)}
+#whatsappShare,#instagramShare{min-height:48px}
