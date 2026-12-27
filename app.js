@@ -249,12 +249,11 @@ async function initMailbox3D(){
 
   // Two roof slopes have real thickness, underside faces, snow caps and overhangs.
   for(const side of [-1,1]){
-   const angle=side===-1?.595:-.595;
-   const slopeRotation=side===-1?.595:-.595;
-   const roof=addPart(new RoundedBoxGeometry(1.48,.18,1.52,4,.035),chaletRoofMat,[side*.55,4.08,-.02],[0,0,slopeRotation*side*-1]);
-   const snowCap=addPart(new RoundedBoxGeometry(1.53,.10,1.56,4,.035),snowRoof,[side*.55,4.19,-.02],[0,0,slopeRotation*side*-1]);
-   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,.76],[0,0,slopeRotation*side*-1]);
-   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,-.76],[0,0,slopeRotation*side*-1]);
+   const slopeRotation=side<0?.595:-.595;
+   const roof=addPart(new RoundedBoxGeometry(1.48,.18,1.52,4,.035),chaletRoofMat,[side*.55,4.08,-.02],[0,0,slopeRotation]);
+   const snowCap=addPart(new RoundedBoxGeometry(1.53,.10,1.56,4,.035),snowRoof,[side*.55,4.19,-.02],[0,0,slopeRotation]);
+   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,.76],[0,0,slopeRotation]);
+   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,-.76],[0,0,slopeRotation]);
   }
   addPart(new RoundedBoxGeometry(.16,.18,1.58,4,.035),chaletTrim,[0,4.47,-.02]);
   addPart(new RoundedBoxGeometry(.22,.16,1.62,4,.04),snowRoof,[0,4.56,-.02]);
@@ -302,7 +301,8 @@ async function initMailbox3D(){
    const bank=new THREE.Mesh(new THREE.SphereGeometry(r,16,10),snow);bank.scale.y=.48;bank.position.set(x,.08,z);bank.receiveShadow=true;scene.add(bank);
   }
   const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
-  const group=new THREE.Group();group.add(body,frontPanel,gable,slot,flagStem,flag,label);scene.add(group);
+  // All mailbox faces, roof panels and mounting hardware remain grouped as one 360-degree model.
+  const group=chaletParts;
   scene.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
   const resize=()=>{const w=Math.max(1,threeHost.clientWidth),h=Math.max(1,threeHost.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
   resize();const observer=new ResizeObserver(resize);observer.observe(threeHost);
