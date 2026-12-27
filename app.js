@@ -200,7 +200,7 @@ async function initMailbox3D(){
   const chaletWood=new THREE.MeshStandardMaterial({color:0x80502f,roughness:.78});
   const chaletWoodLight=new THREE.MeshStandardMaterial({color:0xa66b3d,roughness:.72});
   const chaletTrim=new THREE.MeshStandardMaterial({color:0xd6a65f,roughness:.48,metalness:.16});
-  const roofMat=new THREE.MeshStandardMaterial({color:0x493b39,roughness:.86});
+  const chaletRoofMat=new THREE.MeshStandardMaterial({color:0x493b39,roughness:.86});
   const snowRoof=new THREE.MeshStandardMaterial({color:0xf1f5f4,roughness:.95});
   const post=new THREE.Mesh(new RoundedBoxGeometry(.2,2.55,.2,4,.045),wood);post.position.set(0,1.28,0);post.castShadow=true;post.receiveShadow=true;scene.add(post);
   // Alpine chalet mailbox body and timber front.
@@ -212,7 +212,7 @@ async function initMailbox3D(){
   const beamMat=chaletTrim;
   for(const [x,rot] of [[-.49,-.56],[.49,.56]]){
    const beam=new THREE.Mesh(new RoundedBoxGeometry(.09,1.42,.09,4,.025),beamMat);beam.position.set(x,4.02,.62);beam.rotation.z=rot;scene.add(beam);
-   const roofPanel=new THREE.Mesh(new RoundedBoxGeometry(1.35,.16,1.34,4,.05),roofMat);roofPanel.position.set(x,4.08,-.02);roofPanel.rotation.z=rot;roofPanel.castShadow=true;scene.add(roofPanel);
+   const roofPanel=new THREE.Mesh(new RoundedBoxGeometry(1.35,.16,1.34,4,.05),chaletRoofMat);roofPanel.position.set(x,4.08,-.02);roofPanel.rotation.z=rot;roofPanel.castShadow=true;scene.add(roofPanel);
    const snowCap=new THREE.Mesh(new RoundedBoxGeometry(1.42,.11,1.4,4,.05),snowRoof);snowCap.position.set(x,4.18,-.02);snowCap.rotation.z=rot;scene.add(snowCap);
   }
   const ridge=new THREE.Mesh(new RoundedBoxGeometry(.14,.16,1.42,4,.06),chaletTrim);ridge.position.set(0,4.46,-.02);scene.add(ridge);
