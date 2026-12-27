@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a2c"><meta name="description" content="Create a public New Year mailbox. Invite everyone to leave a message, then reveal them together at midnight."><meta property="og:type" content="website"><meta property="og:title" content="Midnight Mail — New Year 2027"><meta property="og:description" content="Leave a New Year message. Every message is sealed until the reveal."><title>Midnight Mail — New Year 2027</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a2c"><meta name="description" content="Create a public New Year mailbox. Invite everyone to leave a message, then reveal them together at midnight."><meta property="og:type" content="website"><meta property="og:title" content="Midnight Mail — New Year 2027"><meta property="og:description" content="Leave a New Year message. Every message is sealed until the reveal."><title>Midnight Mail — New Year 2027</title><link rel="stylesheet" href="/styles.css?v=mailbox-fallback-20261227"><script src="/app.js?v=mailbox-fallback-20261227" defer></script></head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><a class="brand" href="./"><span class="brand-icon">✉</span><span>Midnight Mail<small>NEW YEAR 2027</small></span></a><nav class="nav"><a href="/how">How it works</a></nav><button class="header-cta" data-create-mailbox>Create your mailbox ↗</button></header>
@@ -9,42 +9,78 @@
 <section class="closing-section"><div class="closing-decoration">✦　✧　✦</div><p class="eyebrow">Make this New Year unforgettable</p><h2>Let the wishes<br>find their way to you.</h2><p>Share your mailbox. Collect the love. Read it all at midnight.</p><button class="button button-gold button-large" data-create-mailbox>Create my mailbox →</button></section>
 </main>
 <footer class="site-footer"><div class="footer-brand">✉ Midnight Mail <span>· 2027</span></div><p>Made with a little New Year magic.</p></footer>
-<dialog class="creator-dialog" id="creatorDialog" aria-labelledby="creatorTitle"><div class="dialog-top"><div><p class="eyebrow">Your own little mailbox</p><h2 id="creatorTitle">Create your mailbox</h2><p class="dialog-intro">Your friends will use one link to leave messages for you.</p></div><button class="icon-button" id="closeCreator" aria-label="Close">×</button></div><form id="mailboxForm"><label class="field"><span>Your name</span><input id="ownerName" maxlength="48" required placeholder="Enter your name" autocomplete="name"></label><div class="privacy-note">Your mailbox will reveal all submitted messages at <strong>00:00 on 1 January 2027</strong> in your device's timezone. That timezone is fixed when you create it.</div><div class="form-error" id="formError" role="alert"></div><div class="dialog-actions"><button type="button" class="button button-quiet" id="cancelCreator">Cancel</button><button type="submit" class="button button-gold">Create mailbox →</button></div></form><section class="share-result" id="shareResult" hidden aria-live="polite"><div class="result-icon">📬</div><h3>Your mailbox is ready!</h3><p>Share this link publicly. Anyone with it can leave a New Year message for you.</p><div class="share-link-row"><input id="shareUrl" readonly aria-label="Public mailbox link"><button class="button button-dark" id="copyLink">Copy</button></div><div class="share-actions"><a class="button button-whatsapp" id="whatsappShare" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a></div></section></dialog>
+<dialog class="creator-dialog" id="creatorDialog" aria-labelledby="creatorTitle"><div class="dialog-top"><div><p class="eyebrow">Your own little mailbox</p><h2 id="creatorTitle">Create your mailbox</h2><p class="dialog-intro">Your friends will use one link to leave messages for you.</p></div><button class="icon-button" id="closeCreator" aria-label="Close">×</button></div><form id="mailboxForm"><label class="field"><span>Your name</span><input id="ownerName" maxlength="48" required placeholder="Enter your name" autocomplete="name"></label><div class="privacy-note">Your mailbox will reveal all submitted messages at <strong>00:00 on 1 January 2027</strong> in your device's timezone. That timezone is fixed when you create it.</div><div class="form-error" id="formError" role="alert"></div><div class="dialog-actions"><button type="button" class="button button-quiet" id="cancelCreator">Cancel</button><button type="submit" class="button button-gold">Create mailbox →</button></div></form><section class="share-result" id="shareResult" hidden aria-live="polite"><div class="result-icon">✉</div><h3>Your mailbox is ready!</h3><p>Save these links. Close this window to view your illustrated mailbox.</p><label for="shareUrl">PUBLIC LINK</label><div class="share-link-row"><input id="shareUrl" readonly aria-label="Public mailbox link"><button class="button button-dark" id="copyLink">Copy</button></div><a class="button button-whatsapp" id="whatsappShare" target="_blank" rel="noopener noreferrer">Share on WhatsApp ↗</a><label for="shareOwnerUrl">PRIVATE OWNER LINK</label><div class="share-link-row"><input id="shareOwnerUrl" readonly aria-label="Private owner link"><button class="button button-dark" id="copyOwnerLink">Copy</button></div><small class="owner-access-warning">Keep this private link secret. Anyone with it can access your owner dashboard and revealed messages.</small>
+<div class="mailbox-downloads" aria-label="Download your mailbox links">
+ <p>Download both links for safekeeping</p>
+ <div class="mailbox-download-actions">
+  <button class="button button-quiet" type="button" data-download-links="txt">Download TXT</button>
+  <button class="button button-gold" type="button" data-download-links="pdf">Download PDF</button>
+ </div>
+</div>
+</section></dialog>
+<section class="letter-screen" id="letterScreen" hidden><div class="letter-page"><p class="eyebrow">MIDNIGHT MAIL · 2027</p><div class="letter-illustration" aria-label="An illustrated red mailbox with a letter envelope" role="img"><div class="letter-stars">✦　✧　✦　·　✧</div><div class="scene-ground"></div><div class="scene-post"></div><div class="scene-mailbox"><div class="scene-flag"></div><div class="scene-slot"></div><span>2027</span></div><div class="scene-envelope"><div class="envelope-flap"></div><span>✉</span></div></div><h1 id="letterOwnerName">Your mailbox</h1><p class="letter-copy">Your New Year mailbox is ready. Your letters are waiting to arrive.</p><p class="letter-countdown" id="letterCountdown"></p><button class="button button-gold button-large" id="openLetterMailbox">View my mailbox →</button></div></section>
 <section class="owner-screen" id="ownerScreen" hidden>
   <div class="owner-shell">
-    <button class="owner-close" id="closeOwner" aria-label="Close mailbox dashboard" title="Close mailbox">×</button>
+    <div class="owner-menu-wrap">
+      <button class="owner-menu-trigger" id="ownerMenuToggle" type="button" aria-label="Open mailbox menu" aria-expanded="false" aria-controls="ownerMenuPanel">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="owner-menu-panel" id="ownerMenuPanel" role="menu" hidden>
+        <button type="button" role="menuitem" data-owner-menu-action="connect"><span aria-hidden="true">🌍</span><span><strong>Connect</strong><small>Instagram & WhatsApp</small></span></button>
+        <button type="button" role="menuitem" data-owner-menu-action="links"><span aria-hidden="true">🔗</span><span><strong>My Links</strong><small>Public & private mailbox links</small></span></button>
+      </div>
+    </div>
+    <section class="owner-utility-modal" id="ownerUtilityModal" hidden aria-hidden="true">
+      <div class="owner-utility-card" role="dialog" aria-modal="true" aria-labelledby="ownerUtilityTitle">
+        <button class="owner-utility-close" id="ownerUtilityClose" type="button" aria-label="Close popup">×</button>
+        <p class="eyebrow">MIDNIGHT MAIL · 2027</p>
+        <h2 id="ownerUtilityTitle">Connect</h2>
+        <div class="owner-utility-content" id="ownerUtilityContent"></div>
+      </div>
+    </section>
     <p class="arrival-label">YOUR MAILBOX</p>
     <h1 id="ownerGreeting">Your mailbox</h1>
-    <div class="owner-count-card">
+    <section class="owner-mail-scene" id="ownerMailScene" aria-live="polite" aria-label="Your mailbox and received letters">
+      <div class="owner-night-sky"><i>✦</i><i>✧</i><i>✦</i><i>·</i><i>✧</i></div>
+      <div class="owner-three-scene" id="ownerThreeScene" aria-label="Interactive three-dimensional wooden Alpine chalet mailbox on a circular snowy island"></div>
+      <div class="owner-mailbox-art owner-chalet-fallback" aria-hidden="true">
+        <div class="chalet-ground"></div><div class="chalet-ground-snow"></div>
+        <div class="chalet-fence"></div>
+        <div class="chalet-bare-tree chalet-bare-tree-one"><i></i><b></b><em></em><strong></strong><span></span></div>
+        <div class="chalet-bare-tree chalet-bare-tree-two"><i></i><b></b><em></em><strong></strong><span></span></div>
+        <div class="chalet-tree chalet-tree-left"><i></i><b></b><em></em></div>
+        <div class="chalet-support"></div>
+        <div class="chalet-mailbox">
+          <div class="chalet-roof-back"></div><div class="chalet-roof"></div><div class="chalet-roof-slope chalet-roof-slope-left"></div><div class="chalet-roof-slope chalet-roof-slope-right"></div>
+          <div class="chalet-box-back"><span>2027</span><i></i><b></b></div>
+          <div class="chalet-box-side chalet-box-side-left"></div><div class="chalet-box-side chalet-box-side-right"></div>
+          <div class="chalet-box-top"></div><div class="chalet-box-bottom"></div>
+          <div class="chalet-face"><div class="chalet-slot"></div><div class="chalet-plaque">2027</div></div>
+          <div class="chalet-flag"></div>
+        </div>
+        <div class="chalet-lantern chalet-lantern-right"></div>
+        <div class="chalet-rock chalet-rock-left"></div><div class="chalet-rock chalet-rock-right"></div>
+      </div>
+      <div class="owner-mail-ground" id="ownerMailGround"></div>
+      <p class="owner-mail-scene-caption" id="ownerMailSceneCaption">Your mailbox is waiting for its first letter.</p>
+      <p class="owner-mail-count" id="ownerMailCount" hidden></p>
+      <p class="owner-drag-hint" aria-hidden="true">↔ Rotate · Scroll/pinch to zoom · Reset anytime</p>
+      <button class="owner-view-reset" id="ownerViewReset" type="button">Reset view</button>
+    </section>
+    <div class="owner-stats-row"><div class="owner-stat"><strong id="ownerUnreadTotal">—</strong><span>Unread wishes</span></div><div class="owner-stat"><strong id="ownerLatestStatus">Sealed</strong><span>Latest activity</span></div></div><div class="owner-count-card">
       <strong id="ownerMessageTotal">0</strong>
       <span id="ownerMessageLabel">messages received</span>
-    </div>
-    <div class="owner-link-card">
-      <label for="ownerPublicLink">PUBLIC LINK</label>
-      <p class="owner-link-hint">Share this link so people can send you messages.</p>
-      <div class="share-link-row">
-        <input id="ownerPublicLink" readonly aria-label="Public mailbox link">
-        <button class="button button-dark" id="ownerCopyLink">Copy</button>
-      </div>
-      <a class="button button-whatsapp" id="ownerWhatsApp" href="#" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-      <label for="ownerAccessLink" class="owner-access-label">PRIVATE OWNER LINK</label>
-      <p class="owner-link-hint">Save this link to open your mailbox on any device.</p>
-      <div class="share-link-row">
-        <input id="ownerAccessLink" readonly aria-label="Private owner link">
-        <button class="button button-dark" id="ownerAccessCopy">Copy</button>
-      </div>
-      <small class="owner-access-warning">Keep this link private. Anyone with it can access your owner dashboard and revealed messages.</small>
     </div>
     <div class="owner-countdown">
       <p class="eyebrow">REVEAL COUNTDOWN</p>
       <p id="ownerCountdown" class="tap-hint">Loading…</p>
       <p id="ownerStatus">Your mailbox is sealed.</p>
     </div>
-    <div class="owner-actions">
+    <section class="owner-revealed-messages" id="ownerRevealedMessages" hidden aria-live="polite"></section><div class="owner-share-actions" id="ownerShareActions" hidden><p>Share your New Year wishes</p><button class="button button-whatsapp" id="shareWishesWhatsApp" type="button">Share on WhatsApp</button><button class="button button-quiet" id="shareWishesInstagram" type="button">Share to Instagram Story</button></div><div class="owner-security-actions"><button class="button button-quiet" id="rotateOwnerLink" type="button">Replace private owner link</button><div id="rotateOwnerResult" hidden><label for="rotatedOwnerLink">NEW PRIVATE OWNER LINK</label><div class="share-link-row"><input id="rotatedOwnerLink" readonly><button class="button button-dark" id="copyRotatedOwnerLink" type="button">Copy</button></div><small>Save this link. The previous link no longer works.</small></div></div><div class="owner-actions">
       <button class="button button-quiet" id="ownerRefresh">Refresh message count</button>
       <button class="button button-gold" id="ownerRevealButton" hidden>Open revealed mailbox</button>
     </div>
     <p id="ownerError" class="form-error" role="alert"></p>
   </div>
-</section><section class="recipient-screen" id="recipientScreen" hidden><div class="recipient-stars">✦　✧　·　✦　✧　·　✦</div><div class="recipient-content"><a class="recipient-brand" href="./">✉ Midnight Mail <span>2027</span></a><div class="arrival-label" id="mailboxLabel">A NEW YEAR MAILBOX</div><h1 id="arrivalTitle">Leave a little New Year love.</h1><p id="arrivalCopy">Write your name and a message. It will stay sealed until the reveal.</p><div class="message-counter" id="messageCounter" aria-live="polite"><span class="counter-icon">✉</span><strong id="messageTotal">0</strong><span id="messageTotalLabel">messages received</span><small>Every wish is safely sealed until reveal.</small></div><div class="mailbox-panel" id="submissionPanel"><form id="messageForm"><label class="field"><span>Your name</span><input id="messageSender" maxlength="48" required autocomplete="name" placeholder="Your name"></label><label class="field"><span>Your New Year message</span><textarea id="messageText" maxlength="420" rows="4" required placeholder="Write something kind for the New Year…"></textarea><small class="character-count" id="messageCount">0 / 420</small></label><button class="button button-gold button-large" type="submit" id="submitMessage">Seal my message ✉</button><div class="form-error" id="messageError" role="alert"></div></form><p class="sealed-note">🔒 Your message is private until the mailbox reveal.</p></div><div class="countdown-panel"><p class="eyebrow">THE MESSAGES WILL BE REVEALED IN</p><p id="tapHint" class="tap-hint">Loading reveal time…</p></div><section id="revealedMessages" class="revealed-messages" hidden><h2>All the lovely wishes 💛</h2><p id="revealedCount"></p><div id="messageList"></div></section></div><div class="recipient-footer">A little happiness, delivered by Midnight Mail.</div></section>
+</section><section class="recipient-screen" id="recipientScreen" hidden><div class="recipient-stars">✦　✧　·　✦　✧　·　✦</div><div class="recipient-content"><a class="recipient-brand" href="./">✉ Midnight Mail <span>2027</span></a><div class="arrival-label" id="mailboxLabel">A NEW YEAR MAILBOX</div><h1 id="arrivalTitle">Leave a little New Year love.</h1><p id="arrivalCopy">Write your name and a message. It will stay sealed until the reveal.</p><section class="mailbox-not-found-card" id="mailboxNotFound" hidden aria-live="polite"><span class="mailbox-not-found-icon" aria-hidden="true">✉</span><p class="eyebrow">A FRESH START FOR THE NEW YEAR</p><h2>Create a mailbox of your own</h2><p>This mailbox link is no longer available. Start a new mailbox and share your own link with friends, family and followers.</p><button class="button button-gold button-large" type="button" data-create-mailbox>Create your mailbox →</button><a class="mailbox-home-link" href="/">Back to Midnight Mail</a></section><div class="message-counter" id="messageCounter" aria-live="polite"><span class="counter-icon">✉</span><strong id="messageTotal">0</strong><span id="messageTotalLabel">messages received</span><small>Every wish is safely sealed until reveal.</small></div><div class="mailbox-panel" id="submissionPanel"><form id="messageForm"><fieldset class="letter-style-picker"><legend>Choose your letter style</legend><div class="letter-style-options"><label class="letter-style-option"><input type="radio" name="letterStyle" value="classic" checked><span class="style-swatch style-classic"><b>Classic</b><small>Warm & timeless</small></span></label><label class="letter-style-option"><input type="radio" name="letterStyle" value="rose"><span class="style-swatch style-rose"><b>Rose</b><small>Soft & heartfelt</small></span></label><label class="letter-style-option"><input type="radio" name="letterStyle" value="midnight"><span class="style-swatch style-midnight"><b>Midnight</b><small>Elegant & dreamy</small></span></label><label class="letter-style-option"><input type="radio" name="letterStyle" value="emerald"><span class="style-swatch style-emerald"><b>Evergreen</b><small>Fresh & festive</small></span></label><label class="letter-style-option"><input type="radio" name="letterStyle" value="lavender"><span class="style-swatch style-lavender"><b>Lavender</b><small>Dreamy & gentle</small></span></label><label class="letter-style-option"><input type="radio" name="letterStyle" value="sunset"><span class="style-swatch style-sunset"><b>Sunset</b><small>Warm & glowing</small></span></label></div></fieldset><section class="live-letter-preview" id="liveLetterPreview" aria-live="polite"><div class="preview-topline"><span>LIVE LETTER PREVIEW</span><span id="previewStyleName">Classic</span></div><article class="preview-paper letter-classic" id="previewPaper"><p id="previewSender">Your name</p><p id="previewMessage">Your New Year wish will appear here…</p><span class="preview-seal">✦</span></article></section><label class="field"><span>Your message</span><textarea id="messageText" maxlength="420" rows="5" required placeholder="Write something kind for the New Year…"></textarea><small class="character-count" id="messageCount">0 / 420</small></label><label class="field"><span>Your name or nickname</span><input id="messageSender" maxlength="48" required autocomplete="name" placeholder="Your name"></label><button class="button button-gold button-large" type="submit" id="submitMessage">Seal my message ✉</button><p class="draft-note" id="draftNote" aria-live="polite">Your draft is saved on this device.</p><div class="form-error" id="messageError" role="alert"></div></form><div class="message-success" id="messageSuccess" hidden><div class="success-mark">✉</div><p class="eyebrow">DELIVERED WITH LOVE</p><h2>Your letter is sent!</h2><p>Your New Year wish has been safely sealed in this mailbox. Thank you for making someone’s New Year brighter.</p><button class="button button-gold button-large" type="button" data-create-mailbox>Create your own mailbox ↗</button></div><p class="sealed-note" id="sealedNote">🔒 Your message is private until the mailbox reveal.</p></div><div class="countdown-panel" id="senderCountdownPanel"><p class="eyebrow">THE MESSAGES WILL BE REVEALED IN</p><p id="tapHint" class="tap-hint">Loading reveal time…</p></div><section id="revealedMessages" class="revealed-messages" hidden><h2>All the lovely wishes 💛</h2><p id="revealedCount"></p><div id="messageList"></div></section></div><div class="recipient-footer">A little happiness, delivered by Midnight Mail.</div><div class="reveal-celebration" id="revealCelebration" hidden><div class="celebration-sparkles">✦　✧　✦　✧　✦</div><p class="eyebrow">THE WAIT IS OVER</p><h2>Happy New Year!</h2><p>All the wishes your people sent you, together at last.</p><button type="button" class="button button-gold" id="closeCelebration">Open my letters</button></div></section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div></body></html>
