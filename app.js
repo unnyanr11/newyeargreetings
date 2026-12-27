@@ -91,6 +91,7 @@ function renderMailboxScene(total){
 }
 function renderOwnerMessages(messages){
  ownerMessages=Array.isArray(messages)?messages:[];
+ if(mailbox3d)mailbox3d.setLetters(ownerMessages.length,0,ownerMessages);
  const host=$("ownerRevealedMessages");if(!host)return;
  host.replaceChildren();
  const heading=document.createElement("h2");heading.textContent="Your New Year wishes";
