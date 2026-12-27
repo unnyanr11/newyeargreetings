@@ -233,7 +233,7 @@ function utilityNode(tag,className,text){
  if(text!==undefined)node.textContent=text;
  return node;
 }
-function openOwnerUtility(kind){
+async function openOwnerUtility(kind){
  closeOwnerMenu();
  const modal=$("ownerUtilityModal"),content=$("ownerUtilityContent"),title=$("ownerUtilityTitle");
  if(!modal||!content||!title)return;
@@ -255,15 +255,19 @@ function openOwnerUtility(kind){
  }else{
   title.textContent="My Links";
   content.append(utilityNode("p","owner-utility-intro","Your public link is for sharing. Keep your private owner link secret."));
-  const token=get(OWNER_TOKEN_KEY),savedMailboxId=mailboxId||get(OWNER_KEY),publicLink=savedMailboxId?urlFor(savedMailboxId):"",privateLink=token?ownerUrl(token):"";
-   if(!savedMailboxId&&token){
-    content.append(utilityNode("p","owner-utility-intro","Loading your saved public mailbox link…"));
-    api("/owner/"+token).then(data=>{
-     if(!data?.id)throw Error("Your saved mailbox could not be identified. Reopen your private owner link once.");
-     mailboxId=data.id;set(OWNER_KEY,data.id);
-     if(!modal.hidden)openOwnerUtility("links");
-    }).catch(error=>{if(!modal.hidden)toast(error?.message||"Could not load your public mailbox link.")});
+  const token=get(OWNER_TOKEN_KEY);
+  let savedMailboxId=mailboxId||get(OWNER_KEY)||"";
+  if(!savedMailboxId&&token){
+   content.append(utilityNode("p","owner-utility-intro","Loading your saved public mailbox link…"));
+   try{
+    const ownerData=await api("/owner/"+token);
+    if(!ownerData?.id)throw Error("The owner service did not return a mailbox ID.");
+    savedMailboxId=ownerData.id;mailboxId=ownerData.id;set(OWNER_KEY,ownerData.id);
+   }catch(error){
+    content.append(utilityNode("p","owner-link-warning",error?.message||"Could not load your public mailbox link."));
    }
+  }
+  const publicLink=savedMailboxId?urlFor(savedMailboxId):"",privateLink=token?ownerUrl(token):"";
   const makeLinkCard=(label,description,value,privateMode)=>{
    const card=utilityNode("section","owner-link-entry");
    const heading=utilityNode("div","owner-link-entry-heading");
