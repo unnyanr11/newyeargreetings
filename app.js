@@ -121,13 +121,13 @@ async function syncTrustedClock(){
  if(clockSyncInFlight)return clockSyncInFlight;
  clockSyncInFlight=(async()=>{
   const perfStart=performance.now(),deviceStart=Date.now();
-  const response=await fetch(API_BASE+"/time",{method:"GET",cache:"no-store",credentials:"omit",headers:{Accept:"application/json",apikey:API_KEY}});
+  const response=await fetch("/styles.css?clock="+encodeURIComponent(crypto.randomUUID()),{method:"HEAD",cache:"no-store",credentials:"same-origin"});
   const perfEnd=performance.now(),deviceEnd=Date.now();
-  if(!response.ok)throw new Error("Internet time service is unavailable.");
-  const payload=await response.json();
-  if(!Number.isFinite(payload.serverTime))throw new Error("Internet time response was invalid.");
+  const dateHeader=response.headers.get("date");
+  const serverTime=dateHeader?Date.parse(dateHeader):NaN;
+  if(!response.ok||!Number.isFinite(serverTime))throw new Error("Internet time could not be verified from the website server.");
   const rtt=Math.max(0,perfEnd-perfStart);
-  const serverAtEnd=payload.serverTime+rtt/2;
+  const serverAtEnd=serverTime+rtt/2;
   const deviceAtEnd=deviceEnd;
   const skew=serverAtEnd-deviceAtEnd;
   trustedClock={serverAtAnchor:serverAtEnd,perfAnchor:perfEnd,verifiedAt:perfEnd,skew,rtt};
