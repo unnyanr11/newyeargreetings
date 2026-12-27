@@ -1,4 +1,7 @@
 const API_BASE="https://lzbtieafktfgscrainjz.supabase.co/functions/v1/cards",API_KEY="sb_publishable_4ntEuc6A1r7tcaAgAXkEDA_u-O4R2SE";
+// Register the primary mailbox action before optional UI initialization.
+document.addEventListener("click",e=>{const trigger=e.target instanceof Element?e.target.closest("[data-create-mailbox]"):null;if(trigger){e.preventDefault();showCreate()}});
+setTimeout(()=>{try{showGlobalFriendsPopup("welcome")}catch(error){console.error("Welcome popup failed to open:",error)}},900);
 const $=id=>document.getElementById(id),zone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 const headers={Accept:"application/json","Content-Type":"application/json",apikey:API_KEY},OWNER_KEY="midnight-mail-owner-v1",BROWSER_KEY="midnight-mail-browser-v1",OWNER_TOKEN_KEY="midnight-mail-owner-token-v1";
 let mailboxId=null,timer=null,toastTimer=null,currentPage="",pendingMailboxId=null,ownerMessages=[],revealTimer=null,ownerReleased=false;
@@ -23,7 +26,7 @@ function navigate(path,replace=false){if(replace)history.replaceState({}, "",pat
 function showCreate(){const popup=$("globalFriendsPopup");if(popup&&!popup.hidden)closeSocialPopup();navigate("/create")}
 async function createMailbox(){const form=$("mailboxForm"),error=$("formError"),btn=form?.querySelector('[type="submit"]'),cancel=$("cancelCreator");if(!form||btn?.disabled)return;error.textContent="";const original=btn?.textContent||"Create mailbox →";if(btn){btn.disabled=true;btn.classList.add("is-loading");btn.setAttribute("aria-busy","true");btn.textContent="Creating mailbox…"}if(cancel)cancel.disabled=true;try{const data=await api("/mailboxes",{method:"POST",body:JSON.stringify({ownerName:$("ownerName").value.trim(),timeZone:zone,browserId:browserId()})});pendingMailboxId=data.id;mailboxId=data.id;set(OWNER_KEY,data.id);if(data.ownerToken)set(OWNER_TOKEN_KEY,data.ownerToken);else throw Error("Mailbox created, but the private owner link was not returned. Please contact support before closing this window.");const pub=urlFor(data.id),priv=ownerUrl(data.ownerToken);$("shareUrl").value=pub;$("shareOwnerUrl").value=priv;$("whatsappShare").href="https://wa.me/?text="+encodeURIComponent("Leave me a New Year message: "+pub);form.hidden=true;$("shareResult").hidden=false;$("creatorTitle").textContent="Your mailbox is ready!";document.querySelector(".dialog-intro")?.setAttribute("hidden","");if(socialPopupState().welcomeDismissed)setTimeout(()=>showGlobalFriendsPopup("created"),450);}catch(e){error.textContent=e.message}finally{if(btn){btn.disabled=false;btn.classList.remove("is-loading");btn.removeAttribute("aria-busy");btn.textContent=original}if(cancel)cancel.disabled=false}}
 
-const SOCIAL_POPUP_KEY="mm-global-friends-popup-v3";
+const SOCIAL_POPUP_KEY="mm-global-friends-popup-v4";
 function socialPopupState(){try{return JSON.parse(localStorage.getItem(SOCIAL_POPUP_KEY)||"{}")}catch{return {}}}
 function saveSocialPopupState(state){try{localStorage.setItem(SOCIAL_POPUP_KEY,JSON.stringify(state))}catch{}}
 function closeSocialPopup(){
@@ -285,7 +288,7 @@ $("rotateOwnerLink").addEventListener("click",async()=>{const b=$("rotateOwnerLi
 $("copyRotatedOwnerLink").addEventListener("click",()=>copy("rotatedOwnerLink"));
 $("ownerRevealButton").addEventListener("click",()=>navigate("/mailbox/"+mailboxId+"?view=public"));
 $("closeOwner").addEventListener("click",()=>{const panel=$("ownerScreen");if(panel)panel.hidden=true;document.body.classList.remove("owner-mode");});$("closeCreator").addEventListener("click",()=>{if(pendingMailboxId){$("creatorDialog").close();navigate("/letter/"+pendingMailboxId)}else navigate("/")});$("cancelCreator").addEventListener("click",()=>navigate("/"));
-document.addEventListener("click",e=>{const trigger=e.target.closest?.("[data-create-mailbox]");if(trigger){e.preventDefault();showCreate()}});
+
 document.querySelectorAll('a[href="#how"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigate("/how")}));
 document.querySelectorAll(".brand,.recipient-brand").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigate("/")}));
 $("openLetterMailbox").addEventListener("click",async()=>{if(!mailboxId){$("letterCountdown").textContent="Mailbox ID is missing. Please reopen your private owner link.";return}await openOwner(mailboxId)});function revealedShareText(){
@@ -322,8 +325,6 @@ async function startWithSavedSession(){
   restoreY=Math.max(0,Number(saved.scrollY)||0);
  }
  await route();
- const popupState=socialPopupState();
- if(!popupState.welcomeShown)setTimeout(()=>showGlobalFriendsPopup("welcome"),650);
  saveLastSession(restoreY);
  if(restoreY)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"instant"})));
 }
