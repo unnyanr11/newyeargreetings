@@ -674,7 +674,7 @@ $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerPageRefresh")?.addEventListener("click",()=>window.location.reload());
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentPage==="my-mailbox"&&!ownerReleased&&releaseTimer===null)refreshOwnerMailbox()});
 $("ownerScrollDown")?.addEventListener("click",()=>{const target=$("ownerStatsRow");if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})});
-$("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
+
 const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
 let mailbox3d=null;
 async function initMailbox3D(){
@@ -1017,8 +1017,8 @@ async function initMailbox3D(){
   letterPageControl=document.createElement("div");letterPageControl.className="envelope-page-control";
   letterPageControl.innerHTML='<div class="envelope-page-nav"><button type="button" class="button button-quiet envelope-page-prev">← Earlier</button><span class="envelope-page-label" aria-live="polite"></span><button type="button" class="button button-quiet envelope-page-next">Later →</button></div><div class="envelope-access-list" role="group" aria-label="Open a letter from this page"></div>';
   mailboxView.insertAdjacentElement("afterend",letterPageControl);
-  letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1));
-  letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1));
+  letterPageControl.querySelector(".envelope-page-prev").addEventListener("click",()=>setLetters(totalLetters,letterPage-1,ownerMessages));
+  letterPageControl.querySelector(".envelope-page-next").addEventListener("click",()=>setLetters(totalLetters,letterPage+1,ownerMessages));
   const animate=()=>{
    frame=requestAnimationFrame(animate);
    const now=performance.now(),dt=Math.min(.04,Math.max(.001,(now-(animate.last||now))/1000));animate.last=now;
@@ -1069,7 +1069,7 @@ async function initMailbox3D(){
 initMailbox3D();
 $("ownerViewReset")?.addEventListener("click",()=>{if(mailbox3d)mailbox3d.reset();else{mailboxView.style.removeProperty("--view-rotate-x");mailboxView.style.removeProperty("--view-rotate-y");mailboxView.style.removeProperty("--view-scale")}});
 
-$("ownerRevealButton").addEventListener("click",()=>navigate("/mailbox/"+mailboxId+"?view=public"));
+$("ownerRevealButton").addEventListener("click",()=>$("ownerRevealedMessages")?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}));
 $("ownerMenuToggle").addEventListener("click",e=>{
  e.stopPropagation();
  const panel=$("ownerMenuPanel"),button=$("ownerMenuToggle"),opening=!!panel?.hidden;
