@@ -283,18 +283,21 @@ async function refreshOwnerMailbox(){
  const token=get(OWNER_TOKEN_KEY);
  if(!token||!mailboxId||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;
  try{
-  const d=await api("/owner/"+token);
+  const d=await api("/owner/"+token+"?summary=1");
   if(!d.released){
    const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
    if(next!==current){count(next,true);renderMailboxScene(next)}
    $("ownerStatus").textContent="Your mailbox is sealed. Your messages will appear here when the reveal opens.";
+   startOwnerPolling();
    return;
   }
+  clearInterval(ownerPollTimer);ownerPollTimer=null;
   if(!ownerReleased){await syncOwnerRelease(d);return}
   const messages=Array.isArray(d.messages)?d.messages:[];
   if(messages.length!==ownerMessages.length){ownerMessages=messages;count(d.messageCount,true);renderMailboxScene(d.messageCount);renderOwnerMessages(messages)}
  }catch(e){$("ownerError").textContent="Live refresh is temporarily unavailable. We will retry automatically."}
 }
+function startOwnerPolling(){if(ownerPollTimer||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;ownerPollTimer=setInterval(refreshOwnerMailbox,300000)}
 async function openOwner(id){
  mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());
  $("ownerError").textContent="";$("ownerStatus").textContent="Checking your mailbox…";
@@ -302,7 +305,7 @@ async function openOwner(id){
   const token=get(OWNER_TOKEN_KEY);
   if(!token)throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");
   const d=await api("/owner/"+token);
-  if(!d||!d.ownerName||!d.releaseAt)throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
+  if(!d||!d.ownerName||typeof d.released!=="boolean")throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
   $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
   count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);
   if(d.released){
@@ -315,7 +318,7 @@ async function openOwner(id){
    $("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;
    const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
    const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";
-   clearInterval(ownerPollTimer);ownerPollTimer=setInterval(refreshOwnerMailbox,60000);
+   startOwnerPolling();
   }
  }catch(e){$("ownerStatus").textContent="Mailbox details are temporarily unavailable.";$("ownerError").textContent=e.message}
 }
@@ -378,7 +381,7 @@ async function copy(id){try{await navigator.clipboard.writeText($(id).value);toa
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentPage==="my-mailbox")refreshOwnerMailbox()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){clearInterval(ownerPollTimer);ownerPollTimer=null;return}if(currentPage==="my-mailbox")refreshOwnerMailbox()});
 $("ownerScrollDown")?.addEventListener("click",()=>{const target=$("ownerStatsRow");if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})});
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
 const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
