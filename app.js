@@ -492,9 +492,13 @@ function saveLastSession(scrollY=window.scrollY){
 }
 function scheduleSessionSave(){clearTimeout(sessionSaveTimer);sessionSaveTimer=setTimeout(()=>saveLastSession(),180)}
 function validSavedPath(path){if(typeof path!=="string"||!path.startsWith("/")||path.startsWith("//"))return false;return path==="/"||path==="/create"||path==="/how"||path==="/dashboard"||path==="/my-mailbox"||/^\/mailbox\/[A-Za-z0-9_-]{32}(?:\?.*)?$/.test(path)||/^\/letter\/[A-Za-z0-9_-]{32}$/.test(path)||/^\/my-mailbox\/[A-Za-z0-9_-]{40,50}$/.test(path)}
-function navigate(path,replace=false){if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);saveLastSession(0);route()}
+function navigate(path,replace=false){const createdId=createdMailboxId();if(path==="/"&&createdId)path="/letter/"+createdId;if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);saveLastSession(0);route()}
 function showCreate(){const popup=$("globalFriendsPopup");if(popup&&!popup.hidden)closeSocialPopup();navigate("/create")}
 const CREATOR_PROGRESS_KEY="mm-creator-progress-v1";
+function createdMailboxId(){
+ const id=get(OWNER_KEY),token=get(OWNER_TOKEN_KEY);
+ return id&&/^[A-Za-z0-9_-]{32}$/.test(id)&&token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)?id:null;
+}
 function saveCreatorProgress(){
  const data={
   ownerName:$("ownerName")?.value||"",
@@ -846,7 +850,7 @@ async function loadMailbox(id){
   }
  }
 }
-async function route(){const path=location.pathname.replace(/\/+$/,"")||"/";const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){
+async function route(){let path=location.pathname.replace(/\/+$/,"")||"/";const lockedMailboxId=createdMailboxId();if(path==="/"&&lockedMailboxId){path="/letter/"+lockedMailboxId;history.replaceState({}, "",path);saveLastSession(0)}const creatorDialog=$("creatorDialog");if(path!=="/create"&&creatorDialog?.open)creatorDialog.close();if(path==="/mailbox"||path.startsWith("/mailbox/")){const id=path.split("/")[2]||new URLSearchParams(location.search).get("mailbox");if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await loadMailbox(id)}else{showOnly("home");toast("That mailbox link is not valid.")}return}if(path.startsWith("/letter/")){const id=path.split("/")[2];if(id&&/^[A-Za-z0-9_-]{32}$/.test(id)){await openLetter(id)}else{showOnly("home");toast("That mailbox page is not valid.")}return}if(path.startsWith("/my-mailbox/")){
  const token=path.split("/")[2];
  if(token&&/^[A-Za-z0-9_-]{40,50}$/.test(token)){
   try{
