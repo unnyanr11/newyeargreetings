@@ -4,7 +4,7 @@ document.addEventListener("click",e=>{const trigger=e.target instanceof Element?
 setTimeout(()=>{try{showGlobalFriendsPopup("welcome")}catch(error){console.error("Welcome popup failed to open:",error)}},900);
 const $=id=>document.getElementById(id),zone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 const headers={Accept:"application/json","Content-Type":"application/json",apikey:API_KEY},OWNER_KEY="midnight-mail-owner-v1",BROWSER_KEY="midnight-mail-browser-v1",OWNER_TOKEN_KEY="midnight-mail-owner-token-v1";
-let mailboxId=null,timer=null,toastTimer=null,currentPage="",pendingMailboxId=null,ownerMessages=[],revealTimer=null,ownerReleased=false;
+let mailboxId=null,timer=null,toastTimer=null,currentPage="",pendingMailboxId=null,ownerMessages=[],revealTimer=null,ownerPollTimer=null,ownerReleased=false;
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
 function browserId(){let id=get(BROWSER_KEY);if(!id){id=crypto.randomUUID();if(!set(BROWSER_KEY,id))throw Error("Enable browser storage to create your mailbox.")}return id}
 function toast(s){const t=$("toast");if(!t)return;t.textContent=s;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2500)}
@@ -112,9 +112,9 @@ function openOwnerUtility(kind){
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(data.message||"Mailbox service unavailable.");error.status=r.status;error.code=data.error||data.code||null;throw error}return data}
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
 function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt:data.releaseAt,messageCount:data.messageCount,released:false};sessionStorage.setItem("mm:"+key,JSON.stringify({at:Date.now(),data:safe}))}catch{}}
-function countdown(iso,id,onComplete){clearInterval(timer);const el=$(id);if(!el)return;let completed=false;const tick=()=>{const n=Math.max(0,Math.floor((new Date(iso)-Date.now())/1000));if(!n){el.textContent="The reveal time has arrived.";clearInterval(timer);if(!completed){completed=true;onComplete?.()}return}el.textContent=Math.floor(n/86400)+"d "+Math.floor(n%86400/3600)+"h "+Math.floor(n%3600/60)+"m "+n%60+"s"};tick();if(!completed)timer=setInterval(tick,1000)}
+function countdown(iso,id,onComplete){clearInterval(timer);const el=$(id);if(!el)return;const target=Date.parse(iso);if(!Number.isFinite(target)){el.textContent="Reveal time unavailable. Refresh to try again.";return}let completed=false;const tick=()=>{const n=Math.max(0,Math.floor((target-Date.now())/1000));if(n<=0){el.textContent="The reveal time has arrived. Opening your letters…";clearInterval(timer);timer=null;if(!completed){completed=true;onComplete?.()}return}el.textContent=Math.floor(n/86400)+"d "+Math.floor(n%86400/3600)+"h "+Math.floor(n%3600/60)+"m "+n%60+"s"};tick();if(!completed)timer=setInterval(tick,1000)}
 function count(n,owner=false){const v=Number(n??0),a=$(owner?"ownerMessageTotal":"messageTotal"),b=$(owner?"ownerMessageLabel":"messageTotalLabel");if(a)a.textContent=v.toLocaleString();if(b)b.textContent=v===1?"message received":"messages received"}
-function showOnly(which){const main=$("main"),head=document.querySelector(".site-header"),foot=document.querySelector(".site-footer"),owner=$("ownerScreen"),recipient=$("recipientScreen"),letter=$("letterScreen");clearInterval(timer);document.body.classList.remove("owner-mode","recipient-mode");if(owner)owner.hidden=which!=="my-mailbox";if(recipient)recipient.hidden=which!=="mailbox";if(letter)letter.hidden=which!=="letter";if(head)head.hidden=which==="mailbox";if(foot)foot.hidden=which==="mailbox";if(main)main.hidden=which==="mailbox";if(main){const how=$("how"),hero=$("home"),closing=document.querySelector(".closing-section");if(how)how.hidden=which!=="how";if(hero)hero.hidden=which==="how";if(closing)closing.hidden=which==="how"}if(which==="my-mailbox")document.body.classList.add("owner-mode");if(which==="mailbox")document.body.classList.add("recipient-mode");document.body.dataset.page=which;currentPage=which}
+function showOnly(which){const main=$("main"),head=document.querySelector(".site-header"),foot=document.querySelector(".site-footer"),owner=$("ownerScreen"),recipient=$("recipientScreen"),letter=$("letterScreen");clearInterval(timer);if(which!=="my-mailbox"){clearInterval(ownerPollTimer);ownerPollTimer=null;clearTimeout(revealTimer);revealTimer=null}document.body.classList.remove("owner-mode","recipient-mode");if(owner)owner.hidden=which!=="my-mailbox";if(recipient)recipient.hidden=which!=="mailbox";if(letter)letter.hidden=which!=="letter";if(head)head.hidden=which==="mailbox";if(foot)foot.hidden=which==="mailbox";if(main)main.hidden=which==="mailbox";if(main){const how=$("how"),hero=$("home"),closing=document.querySelector(".closing-section");if(how)how.hidden=which!=="how";if(hero)hero.hidden=which==="how";if(closing)closing.hidden=which==="how"}if(which==="my-mailbox")document.body.classList.add("owner-mode");if(which==="mailbox")document.body.classList.add("recipient-mode");document.body.dataset.page=which;currentPage=which}
 const SESSION_KEY="mm-last-session-v1";
 let sessionSaveTimer=null;
 function readLastSession(){try{const value=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");return value&&typeof value.path==="string"?value:null}catch{return null}}
@@ -212,29 +212,28 @@ function renderOwnerMessages(messages,updateScene=true){
 }
 
 async function syncOwnerRelease(){
- const token=get(OWNER_TOKEN_KEY);if(!token||!mailboxId)return false;
+ const token=get(OWNER_TOKEN_KEY);if(!token||!mailboxId||currentPage!=="my-mailbox")return false;
  try{
   const d=await api("/owner/"+token);
   if(!d.released){
-   clearTimeout(revealTimer);
-   const wait=Math.max(1000,Math.min(5000,new Date(d.releaseAt).getTime()-Date.now()+250));
-   revealTimer=setTimeout(syncOwnerRelease,wait);
+   const remaining=Date.parse(d.releaseAt)-Date.now();
+   revealTimer=setTimeout(syncOwnerRelease,Number.isFinite(remaining)?Math.max(1000,Math.min(20000,remaining+250)):20000);
    return false;
   }
   clearTimeout(revealTimer);revealTimer=null;
   const wasReleased=ownerReleased;ownerReleased=true;
+  $("ownerCountdown").textContent="Your letters are ready to open.";
   $("ownerStatus").textContent="Your messages are revealed.";
   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
   ownerMessages=Array.isArray(d.messages)?d.messages:[];
   if(Number.isFinite(d.messageCount))count(d.messageCount,true);
-  renderOwnerMessages(ownerMessages,!wasReleased);
+  renderMailboxScene(d.messageCount);renderOwnerMessages(ownerMessages,!wasReleased);
   mailbox3d?.resize();
   if(!wasReleased)showOwnerRevealCelebration();
   return true;
  }catch(e){
-  $("ownerError").textContent=e.message;
-  clearTimeout(revealTimer);
-  revealTimer=setTimeout(syncOwnerRelease,5000);
+  $("ownerError").textContent="Could not refresh your mailbox. Retrying automatically.";
+  clearTimeout(revealTimer);revealTimer=setTimeout(syncOwnerRelease,20000);
   return false;
  }
 }
@@ -287,7 +286,46 @@ function showLetterReader(index){
  modal.querySelector(".letter-prev").disabled=index===0;modal.querySelector(".letter-next").disabled=index===ownerMessages.length-1;
  modal.hidden=false;document.body.classList.add("letter-reader-open");modal.querySelector(".individual-letter-close").focus();
 }
-async function openOwner(id){mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());$("ownerError").textContent="";try{let token=get(OWNER_TOKEN_KEY),d=null;if(token){try{d=await api("/owner/"+token)}catch(e){if(!/invalid or expired/i.test(e.message))throw e;token=null}}if(!token){throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");}$("ownerGreeting").textContent="Your mailbox, "+d.ownerName;count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);countdown(d.releaseAt,"ownerCountdown",()=>syncOwnerRelease());$("ownerStatus").textContent=d.released?"Your messages are revealed.":"Your mailbox is sealed until the countdown ends.";if(d.released){$("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);$("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration()}else{$("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";}}catch(e){$("ownerError").textContent=e.message}}
+async function refreshOwnerMailbox(){
+ const token=get(OWNER_TOKEN_KEY);
+ if(!token||!mailboxId||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;
+ try{
+  const d=await api("/owner/"+token);
+  if(!d.released){
+   const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
+   if(next!==current){count(next,true);renderMailboxScene(next)}
+   $("ownerStatus").textContent="Your mailbox is sealed until the countdown ends.";
+   return;
+  }
+  if(!ownerReleased){await syncOwnerRelease();return}
+  const messages=Array.isArray(d.messages)?d.messages:[];
+  if(messages.length!==ownerMessages.length){ownerMessages=messages;count(d.messageCount,true);renderMailboxScene(d.messageCount);renderOwnerMessages(messages)}
+ }catch(e){$("ownerError").textContent="Live refresh is temporarily unavailable. We will retry automatically."}
+}
+async function openOwner(id){
+ mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());
+ $("ownerError").textContent="";$("ownerCountdown").textContent="Connecting to your mailbox…";
+ try{
+  const token=get(OWNER_TOKEN_KEY);
+  if(!token)throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");
+  const d=await api("/owner/"+token);
+  if(!d||!d.ownerName||!d.releaseAt)throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
+  $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
+  count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);
+  if(d.released){
+   $("ownerCountdown").textContent="Your letters are ready to open.";
+   $("ownerStatus").textContent="Your messages are revealed.";
+   $("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);
+   $("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration();
+  }else{
+   $("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;
+   const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
+   const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";
+   countdown(d.releaseAt,"ownerCountdown",()=>syncOwnerRelease());
+   clearInterval(ownerPollTimer);ownerPollTimer=setInterval(refreshOwnerMailbox,20000);
+  }
+ }catch(e){$("ownerCountdown").textContent="Countdown could not be loaded.";$("ownerError").textContent=e.message}
+}
 function renderMessages(messages){count(messages.length);$("messageList").replaceChildren();$("revealedCount").textContent=messages.length+" message"+(messages.length===1?"":"s")+" collected";if(!messages.length){const p=document.createElement("p");p.textContent="No messages were submitted."; $("messageList").append(p);return}for(const m of messages){const a=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p");a.className="revealed-message letter-"+(m.letter_style||"classic");h.textContent=m.sender_name;p.textContent=m.message;a.append(h,p);$("messageList").append(a)}}
 async function openLetter(id){mailboxId=id;showOnly("letter");$("letterOwnerName").textContent="Your mailbox";try{const d=await api("/mailboxes/"+id);$("letterOwnerName").textContent=d.ownerName+"’s mailbox";$("letterCountdown").textContent="Reveal: "+new Date(d.releaseAt).toLocaleString()}catch(e){$("letterOwnerName").textContent="Your mailbox is ready";$("letterCountdown").textContent=""}}
 async function loadMailbox(id){
@@ -353,6 +391,7 @@ async function copy(id){try{await navigator.clipboard.writeText($(id).value);toa
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentPage==="my-mailbox")refreshOwnerMailbox()});
 $("ownerScrollDown")?.addEventListener("click",()=>{const target=$("ownerStatsRow");if(target)target.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})});
 $("ownerMailScene").addEventListener("click",e=>{if(e.target.closest(".falling-mail"))openFallingLetter(0)});
 const mailboxView=$("ownerMailScene"),threeHost=$("ownerThreeScene");
