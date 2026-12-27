@@ -357,6 +357,10 @@ async function initMailbox3D(){
   add(new RoundedBoxGeometry(.19,.12,1.58),snow,[0,6.29,0]);
 
   // Front mail slot, 2027 plaque, two warm eave lamps and red flag.
+  const doorPivot=new THREE.Group();doorPivot.position.set(0,4.78,.66);world.add(doorPivot);
+  const frontDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.2,.045),woodLight);frontDoor.position.set(0,-.10,.02);frontDoor.castShadow=true;frontDoor.receiveShadow=true;doorPivot.add(frontDoor);
+  for(const x of [-.38,.38])add(new THREE.SphereGeometry(.025,8,8),brass,[x,4.78,.70]);
+  add(new RoundedBoxGeometry(.86,.07,.035),woodDark,[0,4.98,.63]);
   add(new RoundedBoxGeometry(.74,.13,.045),darkMetal,[0,4.91,.635]);
   add(new RoundedBoxGeometry(.86,.22,.045),brass,[0,4.91,.61]);
   const plaque=add(new RoundedBoxGeometry(.72,.28,.06),woodDark,[0,4.56,.625]);
@@ -369,7 +373,7 @@ async function initMailbox3D(){
   const sconceMat=new THREE.MeshStandardMaterial({color:0xffc86c,emissive:0xffa22a,emissiveIntensity:2.4,roughness:.3});
   for(const side of [-1,1]){
    add(new RoundedBoxGeometry(.18,.24,.13),darkMetal,[side*.69,5.17,.61]);
-   add(new SphereGeometryCompat(.075),sconceMat,[side*.69,5.17,.69]);
+   add(new THREE.SphereGeometry(.075,12,10),sconceMat,[side*.69,5.17,.69]);
    const glow=new THREE.PointLight(0xffb64d,1.8,2.4);glow.position.set(side*.69,5.17,.83);world.add(glow);
   }
   const flagStem=add(new RoundedBoxGeometry(.055,.66,.055),brass,[1.02,5.48,.02]);
@@ -492,6 +496,7 @@ async function initMailbox3D(){
    const now=performance.now(),dt=Math.min(.04,Math.max(.001,(now-(animate.last||now))/1000));animate.last=now;
    flag.rotation.z=Math.sin(now*.0018)*.08;
    doorAngle+=(doorTarget-doorAngle)*.055;
+   doorPivot.rotation.x=doorAngle;
    for(const g of envelopeMeshes){
     const d=g.userData;
     if(!d.started){if(now<d.spawnAt)continue;d.started=true;g.visible=true}
