@@ -204,35 +204,85 @@ async function initMailbox3D(){
   const snow=new THREE.MeshStandardMaterial({color:0xe5edf0,roughness:.92});
   const chaletWood=new THREE.MeshStandardMaterial({color:0x80502f,roughness:.78});
   const chaletWoodLight=new THREE.MeshStandardMaterial({color:0xa66b3d,roughness:.72});
+  const chaletWoodDark=new THREE.MeshStandardMaterial({color:0x593925,roughness:.86});
   const chaletTrim=new THREE.MeshStandardMaterial({color:0xd6a65f,roughness:.48,metalness:.16});
   const chaletRoofMat=new THREE.MeshStandardMaterial({color:0x493b39,roughness:.86});
   const snowRoof=new THREE.MeshStandardMaterial({color:0xf1f5f4,roughness:.95});
-  const post=new THREE.Mesh(new RoundedBoxGeometry(.2,2.55,.2,4,.045),wood);post.position.set(0,1.28,0);post.castShadow=true;post.receiveShadow=true;scene.add(post);
-  // Alpine chalet mailbox body and timber front.
-  const body=new THREE.Mesh(new RoundedBoxGeometry(2.02,1.26,1.08,8,.12),chaletWood);body.position.set(0,3.03,0);body.castShadow=true;body.receiveShadow=true;scene.add(body);
-  const frontPanel=new THREE.Mesh(new THREE.BoxGeometry(1.82,1.08,.035),chaletWoodLight);frontPanel.position.set(0,3.04,.557);scene.add(frontPanel);
-  // Gabled timber face.
-  const gableShape=new THREE.Shape();gableShape.moveTo(-.98,0);gableShape.lineTo(.98,0);gableShape.lineTo(0,.78);gableShape.closePath();
-  const gable=new THREE.Mesh(new THREE.ShapeGeometry(gableShape),chaletWood);gable.position.set(0,3.62,.555);gable.material.side=THREE.DoubleSide;gable.castShadow=true;scene.add(gable);
-  const beamMat=chaletTrim;
-  for(const [x,rot] of [[-.49,-.56],[.49,.56]]){
-   const beam=new THREE.Mesh(new RoundedBoxGeometry(.09,1.42,.09,4,.025),beamMat);beam.position.set(x,4.02,.62);beam.rotation.z=rot;scene.add(beam);
-   const roofPanel=new THREE.Mesh(new RoundedBoxGeometry(1.35,.16,1.34,4,.05),chaletRoofMat);roofPanel.position.set(x,4.08,-.02);roofPanel.rotation.z=rot;roofPanel.castShadow=true;scene.add(roofPanel);
-   const snowCap=new THREE.Mesh(new RoundedBoxGeometry(1.42,.11,1.4,4,.05),snowRoof);snowCap.position.set(x,4.18,-.02);snowCap.rotation.z=rot;scene.add(snowCap);
+  const redFlag=new THREE.MeshStandardMaterial({color:0xb94e43,roughness:.45});
+  const chaletParts=new THREE.Group();chaletParts.name="Alpine chalet mailbox — complete 360 model";scene.add(chaletParts);
+  const addPart=(geometry,material,position,rotation)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...position);if(rotation)mesh.rotation.set(...rotation);mesh.castShadow=true;mesh.receiveShadow=true;chaletParts.add(mesh);return mesh};
+
+  // The post and saddle bracket physically carry the mailbox above the snowy island.
+  addPart(new RoundedBoxGeometry(.22,2.72,.22,4,.045),wood,[0,1.34,0]);
+  addPart(new RoundedBoxGeometry(.48,.16,.38,4,.035),chaletTrim,[0,2.56,0]);
+  for(const side of [-1,1]){
+   const brace=addPart(new RoundedBoxGeometry(.68,.105,.14,4,.025),wood,[side*.28,2.72,0]);
+   brace.rotation.z=side*.48;
   }
-  const ridge=new THREE.Mesh(new RoundedBoxGeometry(.14,.16,1.42,4,.06),chaletTrim);ridge.position.set(0,4.46,-.02);scene.add(ridge);
-  // Mail slot and brass nameplate on the front.
-  const slot=new THREE.Mesh(new RoundedBoxGeometry(.86,.13,.045,6,.06),dark);slot.position.set(0,3.27,.59);scene.add(slot);
-  const slotTrim=new THREE.Mesh(new RoundedBoxGeometry(.98,.22,.035,6,.06),chaletTrim);slotTrim.position.set(0,3.27,.575);scene.add(slotTrim);slot.position.z=.61;
-  const doorPivot=new THREE.Group();doorPivot.position.set(0,3.19,.625);scene.add(doorPivot);
-  const mailboxDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.18,.045,6,.035),chaletWoodLight);mailboxDoor.position.set(0,-.09,.015);mailboxDoor.castShadow=true;doorPivot.add(mailboxDoor);let doorTarget=0,doorAngle=0;
-  const flagStem=new THREE.Mesh(new RoundedBoxGeometry(.07,.58,.07,4,.025),chaletTrim);flagStem.position.set(1.02,3.47,.05);scene.add(flagStem);
-  const flag=new THREE.Mesh(new RoundedBoxGeometry(.38,.2,.07,4,.045),new THREE.MeshStandardMaterial({color:0xb94e43,roughness:.45}));flag.position.set(1.18,3.73,.05);scene.add(flag);
+  addPart(new RoundedBoxGeometry(.3,.12,.3,4,.025),chaletWoodLight,[0,2.48,0]);
+
+  // Solid wooden mailbox shell, with separate front, back and side cladding.
+  const body=addPart(new RoundedBoxGeometry(2.02,1.26,1.08,8,.12),chaletWood,[0,3.03,0]);
+  addPart(new THREE.BoxGeometry(1.82,1.08,.035),chaletWoodLight,[0,3.04,.557]);
+  addPart(new THREE.BoxGeometry(1.82,1.08,.035),chaletWoodLight,[0,3.04,-.557],[0,Math.PI,0]);
+  for(const side of [-1,1]){
+   addPart(new THREE.BoxGeometry(.035,1.06,.94),chaletWoodDark,[side*1.025,3.04,0]);
+   for(const y of [2.62,2.9,3.18,3.46])addPart(new THREE.BoxGeometry(.045,.035,.99),chaletWoodLight,[side*1.047,y,0]);
+   addPart(new RoundedBoxGeometry(.07,1.08,.075,4,.018),chaletTrim,[side*.94,3.04,.59]);
+   addPart(new RoundedBoxGeometry(.07,1.08,.075,4,.018),chaletTrim,[side*.94,3.04,-.59]);
+  }
+
+  // Gable triangles are modelled on both ends, not just painted onto the front.
+  const gableShape=new THREE.Shape();gableShape.moveTo(-.98,0);gableShape.lineTo(.98,0);gableShape.lineTo(0,.78);gableShape.closePath();
+  const gableGeo=new THREE.ShapeGeometry(gableShape);
+  const frontGable=addPart(gableGeo,chaletWood,[0,3.62,.565]);frontGable.material.side=THREE.DoubleSide;
+  const rearGable=addPart(gableGeo,chaletWood,[0,3.62,-.565],[0,Math.PI,0]);rearGable.material.side=THREE.DoubleSide;
+  for(const z of [.61,-.61]){
+   const faceSign=z>0?1:-1;
+   for(const side of [-1,1]){
+    const postBeam=addPart(new RoundedBoxGeometry(.075,.72,.075,4,.02),chaletTrim,[side*.78,3.99,z]);
+    postBeam.rotation.z=side*.72;
+    addPart(new RoundedBoxGeometry(.075,.075,.075,4,.02),chaletTrim,[side*.49,3.68,z]);
+   }
+   addPart(new RoundedBoxGeometry(1.82,.055,.055,4,.015),chaletTrim,[0,3.67,z]);
+  }
+
+  // Two roof slopes have real thickness, underside faces, snow caps and overhangs.
+  for(const side of [-1,1]){
+   const angle=side===-1?.595:-.595;
+   const slopeRotation=side===-1?.595:-.595;
+   const roof=addPart(new RoundedBoxGeometry(1.48,.18,1.52,4,.035),chaletRoofMat,[side*.55,4.08,-.02],[0,0,slopeRotation*side*-1]);
+   const snowCap=addPart(new RoundedBoxGeometry(1.53,.10,1.56,4,.035),snowRoof,[side*.55,4.19,-.02],[0,0,slopeRotation*side*-1]);
+   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,.76],[0,0,slopeRotation*side*-1]);
+   addPart(new RoundedBoxGeometry(1.53,.10,.08,4,.02),chaletTrim,[side*.55,3.66,-.76],[0,0,slopeRotation*side*-1]);
+  }
+  addPart(new RoundedBoxGeometry(.16,.18,1.58,4,.035),chaletTrim,[0,4.47,-.02]);
+  addPart(new RoundedBoxGeometry(.22,.16,1.62,4,.04),snowRoof,[0,4.56,-.02]);
+
+  // Front mail slot, brass surround, access flap, flag and raised 2027 plaque.
+  const slot=addPart(new RoundedBoxGeometry(.86,.13,.045,6,.06),dark,[0,3.27,.625]);
+  addPart(new RoundedBoxGeometry(.98,.22,.035,6,.06),chaletTrim,[0,3.27,.60]);
+  const doorPivot=new THREE.Group();doorPivot.position.set(0,3.19,.65);chaletParts.add(doorPivot);
+  const mailboxDoor=new THREE.Mesh(new RoundedBoxGeometry(.92,.18,.045,6,.035),chaletWoodLight);mailboxDoor.position.set(0,-.09,.015);mailboxDoor.castShadow=true;mailboxDoor.receiveShadow=true;doorPivot.add(mailboxDoor);let doorTarget=0,doorAngle=0;
+  addPart(new RoundedBoxGeometry(.07,.58,.07,4,.025),chaletTrim,[1.02,3.47,.05]);
+  addPart(new RoundedBoxGeometry(.38,.2,.07,4,.045),redFlag,[1.18,3.73,.05]);
   const labelCanvas=document.createElement("canvas");labelCanvas.width=512;labelCanvas.height=160;
   const ctx=labelCanvas.getContext("2d");ctx.fillStyle="#ffe0ad";ctx.font="bold 88px Georgia";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("2027",256,82);
   const labelTexture=new THREE.CanvasTexture(labelCanvas);labelTexture.colorSpace=THREE.SRGBColorSpace;
-  const plaque=new THREE.Mesh(new RoundedBoxGeometry(1.18,.42,.07,6,.06),chaletTrim);plaque.position.set(0,2.91,.61);scene.add(plaque);
-  const label=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.29),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,2.91,.655);scene.add(label);
+  addPart(new RoundedBoxGeometry(1.18,.42,.07,6,.06),chaletTrim,[0,2.91,.61]);
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.29),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,2.91,.655);chaletParts.add(label);
+
+  // A proper rear service hatch, hinges, latch and matching rear 2027 medallion.
+  addPart(new RoundedBoxGeometry(.92,.66,.055,6,.035),chaletWoodDark,[0,3.03,-.615],[0,Math.PI,0]);
+  addPart(new RoundedBoxGeometry(.82,.56,.035,6,.025),chaletWoodLight,[0,3.03,-.65],[0,Math.PI,0]);
+  for(const x of [-.39,.39]){
+   addPart(new RoundedBoxGeometry(.055,.19,.07,4,.012),chaletTrim,[x,3.28,-.68]);
+   for(const y of [3.22,3.34])addPart(new THREE.SphereGeometry(.018,8,8),gold,[x,y,-.721]);
+  }
+  addPart(new RoundedBoxGeometry(.16,.1,.055,4,.018),chaletTrim,[0,2.92,-.69]);
+  addPart(new THREE.SphereGeometry(.055,12,10),chaletTrim,[0,3.03,-.72]);
+  const rearLabel=new THREE.Mesh(new THREE.PlaneGeometry(.72,.2),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));rearLabel.position.set(0,3.03,-.724);rearLabel.rotation.y=Math.PI;chaletParts.add(rearLabel);
+
   const treeMat=new THREE.MeshStandardMaterial({color:0x183b39,roughness:1});
   const trunkMat=new THREE.MeshStandardMaterial({color:0x68452f,roughness:1});
   // A quieter winter garden: two framing pines leave the mailbox and falling letters unobstructed.
