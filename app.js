@@ -510,11 +510,7 @@ function renderOwnerMessages(messages,updateScene=true){
   const card=document.createElement("article");card.className="revealed-message owner-message letter-"+(m.letter_style||"classic")+(m.opened_at?" is-read":"");
   const title=document.createElement("h3");title.textContent=m.sender_name||"A friend";
   const status=document.createElement("p");status.className="owner-letter-status";status.textContent=m.opened_at?"Already opened — this letter cannot be opened again.":"A sealed wish, waiting for its one-time opening.";
-  const actions=document.createElement("div");actions.className="message-owner-actions";
-  const canResume=!!m.opened_at&&!!getOpenedLetterCache(m.id);
-  const open=document.createElement("button");open.type="button";open.className="button "+(m.opened_at?"button-quiet":"button-gold");open.textContent=m.opened_at?(canResume?"Continue reading":"Already opened"):"Open letter";open.disabled=!ownerReleased||(!!m.opened_at&&!canResume);
-  open.addEventListener("click",()=>openFallingLetter(i));
-  actions.append(open);card.append(title,status,actions);host.append(card);
+  card.append(title,status);host.append(card);
  });
  host.hidden=false;
 }
@@ -1098,11 +1094,7 @@ async function initMailbox3D(){
     letterPageControl.querySelector(".envelope-page-prev").disabled=letterPage===0;
     letterPageControl.querySelector(".envelope-page-next").disabled=letterPage>=Math.ceil(totalLetters/pageSize)-1;
     letterPageControl.hidden=totalLetters===0;
-    const list=letterPageControl.querySelector(".envelope-access-list");list.replaceChildren();
-    for(let k=0;k<count;k++){
-     const record=letterRecords[first+k],opened=!!record?.opened_at,canResume=opened&&!!getOpenedLetterCache(record.id);
-     const b=document.createElement("button");b.type="button";b.className="envelope-access-button";b.textContent=opened?(canResume?"Continue "+(first+k+1):"Opened "+(first+k+1)):"Letter "+(first+k+1);b.setAttribute("aria-label","Open letter "+(first+k+1));b.disabled=!ownerReleased||(opened&&!canResume);b.addEventListener("click",()=>openFallingLetter(first+k));list.append(b)
-    }
+    const hint=letterPageControl.querySelector(".envelope-ground-hint");if(hint)hint.textContent="Tap an envelope only after it has landed on the ground.";
    }
   };
   const pickEnvelope=e=>{
