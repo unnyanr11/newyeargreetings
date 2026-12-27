@@ -363,17 +363,22 @@ async function openFallingLetter(index=0){
  const token=get(OWNER_TOKEN_KEY);
  if(!token){toast("Open your private mailbox link to continue.");return}
  try{
-  const d=initialData||await api("/owner/"+token);
-  if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
-  if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
-  const clockCheck=await verifyClockForRelease();
-  if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
-  ownerReleased=true;$("ownerStatus").textContent="Your messages are revealed."
-  $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
-  ownerMessages=Array.isArray(d.messages)?d.messages:[];
-  renderOwnerMessages(ownerMessages,false);
-  mailbox3d?.setLetters(ownerMessages.length,0,ownerMessages);
-  showLetterReader(Math.max(0,Math.min(index,ownerMessages.length-1)));
+  let messages=ownerMessages;
+  if(!ownerReleased){
+   const d=await api("/owner/"+token);
+   if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
+   if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
+   const clockCheck=await verifyClockForRelease();
+   if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
+   ownerReleased=true;$("ownerStatus").textContent="Your messages are revealed.";
+   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
+   messages=Array.isArray(d.messages)?d.messages:[];
+   ownerMessages=messages;
+   renderOwnerMessages(messages,false);
+   mailbox3d?.setLetters(messages.length,0,messages);
+  }
+  if(!messages.length){toast("There are no letters to open yet.");return}
+  showLetterReader(Math.max(0,Math.min(index,messages.length-1)));
  }catch(e){$("ownerError").textContent=e.message}
 }
 function markLetterRead(index){
@@ -414,19 +419,19 @@ async function refreshOwnerMailbox(){
  const token=get(OWNER_TOKEN_KEY);
  if(!token||!mailboxId||currentPage!=="my-mailbox"||document.visibilityState!=="visible")return;
  try{
+  // Summary refreshes deliberately return only mailbox status and an exact message count.
   const d=await api("/owner/"+token+"?summary=1");
   if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
+  const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
+  if(Number.isFinite(next)&&next!==current){count(next,true);renderMailboxScene(next)}
   if(!d.released){
-   const next=Number(d.messageCount??0),current=Number($("ownerMessageTotal")?.textContent||0);
-   if(next!==current){count(next,true);renderMailboxScene(next)}
    $("ownerStatus").textContent="Your mailbox is sealed. Your messages will appear here when the reveal opens.";
    scheduleOwnerReveal(d.releaseAt);
    return;
   }
-  
-  if(!ownerReleased){await syncOwnerRelease(d);return}
-  const messages=Array.isArray(d.messages)?d.messages:[];
-  if(messages.length!==ownerMessages.length){ownerMessages=messages;count(d.messageCount,true);renderMailboxScene(d.messageCount);renderOwnerMessages(messages)}
+  // Fetch message bodies once, only when the reveal first opens. Later refreshes stay count-only.
+  if(!ownerReleased){await syncOwnerRelease();return}
+  $("ownerStatus").textContent="Your messages are revealed.";
  }catch(e){$("ownerError").textContent="Live refresh is temporarily unavailable. We will retry automatically."}
 }
 function scheduleOwnerReveal(releaseAt){if(ownerReleased||currentPage!=="my-mailbox"||!releaseAt)return;scheduleAtTrustedTime(releaseAt,()=>{if(currentPage==="my-mailbox"&&document.visibilityState==="visible")refreshOwnerMailbox()})}
@@ -436,7 +441,7 @@ async function openOwner(id,initialData=null){
  try{
   const token=get(OWNER_TOKEN_KEY);
   if(!token)throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");
-  const d=await api("/owner/"+token);
+  const d=initialData||await api("/owner/"+token);
   if(!d||!d.ownerName||typeof d.released!=="boolean")throw Error("Mailbox details were incomplete. Please refresh your private owner link.");
   $("ownerGreeting").textContent="Your mailbox, "+d.ownerName;
   count(d.messageCount,true);renderMailboxScene(d.messageCount);
