@@ -103,10 +103,10 @@ async function makeStoryFile(o){
   ctx.fillStyle=paper;mmRoundRect(ctx,cardX,cardY,cardW,cardH,34);ctx.fill();ctx.restore();
   ctx.strokeStyle=c[2];ctx.lineWidth=3;mmRoundRect(ctx,cardX+14,cardY+14,cardW-28,cardH-28,25);ctx.stroke();
   mmDrawRibbon(ctx,width/2,cardY+(square?58:80),square?330:390,square?52:62,c[2]);
-  mmDrawEnvelope(ctx,width/2,cardY+(square?155:245),square?.75:1.12,c[2],c[0],"#fff4df");
+  mmDrawEnvelope(ctx,width/2,cardY+(square?140:220),square?.75:1.12,c[2],c[0],"#fff4df");
   const title=String(o.title||"Leave me a New Year wish"),titleFont=square?42:60;
   ctx.fillStyle=c[0];ctx.font="bold "+titleFont+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="alphabetic";
-  const titleLines=mmWrapText(ctx,title,cardW-100,2),titleTop=cardY+(square?205:355),titleLine=titleFont*1.12;
+  const titleLines=mmWrapText(ctx,title,cardW-100,2),titleTop=cardY+(square?255:420),titleLine=titleFont*1.12;
   titleLines.forEach((line,i)=>ctx.fillText(line,width/2,titleTop+i*titleLine));
   const bodyFont=square?22:32;ctx.font=bodyFont+"px Georgia,serif";ctx.fillStyle="#624a37";
   const bodyLines=mmWrapText(ctx,o.body||"Send me a personal New Year wish for 2027.",cardW-120,square?2:3),bodyTop=titleTop+titleLines.length*titleLine+(square?16:26);
