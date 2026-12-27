@@ -13,7 +13,7 @@ function ownerUrl(token){return location.origin+"/my-mailbox/"+encodeURIComponen
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...headers,...options.headers},cache:"no-store",credentials:"omit"}),data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||"Mailbox service unavailable.");return data}
 function readCache(key){try{const x=JSON.parse(sessionStorage.getItem("mm:"+key)||"null");if(x&&Date.now()-x.at<20000)return x.data}catch{}return null}
 function writeCache(key,data){try{const safe={ownerName:data.ownerName,releaseAt:data.releaseAt,messageCount:data.messageCount,released:false};sessionStorage.setItem("mm:"+key,JSON.stringify({at:Date.now(),data:safe}))}catch{}}
-function countdown(iso,id){clearInterval(timer);const el=$(id);if(!el)return;const tick=()=>{const n=Math.max(0,Math.floor((new Date(iso)-Date.now())/1000));if(!n){el.textContent="The reveal time has arrived.";clearInterval(timer);return}el.textContent=Math.floor(n/86400)+"d "+Math.floor(n%86400/3600)+"h "+Math.floor(n%3600/60)+"m "+n%60+"s"};tick();timer=setInterval(tick,1000)}
+function countdown(iso,id,onComplete){clearInterval(timer);const el=$(id);if(!el)return;let completed=false;const tick=()=>{const n=Math.max(0,Math.floor((new Date(iso)-Date.now())/1000));if(!n){el.textContent="The reveal time has arrived.";clearInterval(timer);if(!completed){completed=true;onComplete?.()}return}el.textContent=Math.floor(n/86400)+"d "+Math.floor(n%86400/3600)+"h "+Math.floor(n%3600/60)+"m "+n%60+"s"};tick();if(!completed)timer=setInterval(tick,1000)}
 function count(n,owner=false){const v=Number(n??0),a=$(owner?"ownerMessageTotal":"messageTotal"),b=$(owner?"ownerMessageLabel":"messageTotalLabel");if(a)a.textContent=v.toLocaleString();if(b)b.textContent=v===1?"message received":"messages received"}
 function showOnly(which){const main=$("main"),head=document.querySelector(".site-header"),foot=document.querySelector(".site-footer"),owner=$("ownerScreen"),recipient=$("recipientScreen"),letter=$("letterScreen");clearInterval(timer);document.body.classList.remove("owner-mode","recipient-mode");if(owner)owner.hidden=which!=="my-mailbox";if(recipient)recipient.hidden=which!=="mailbox";if(letter)letter.hidden=which!=="letter";if(head)head.hidden=which==="mailbox";if(foot)foot.hidden=which==="mailbox";if(main)main.hidden=which==="mailbox";if(main){const how=$("how"),hero=$("home"),closing=document.querySelector(".closing-section");if(how)how.hidden=which!=="how";if(hero)hero.hidden=which==="how";if(closing)closing.hidden=which==="how"}if(which==="my-mailbox")document.body.classList.add("owner-mode");if(which==="mailbox")document.body.classList.add("recipient-mode");document.body.dataset.page=which;currentPage=which}
 const SESSION_KEY="mm-last-session-v1";
@@ -89,9 +89,9 @@ function renderMailboxScene(total){
  if(mailbox3d)mailbox3d.setLetters(n,0,ownerMessages);
  host.setAttribute("aria-label",n+" "+(n===1?"letter":"letters")+" received. Individual 3D envelopes are waiting below the mailbox.");
 }
-function renderOwnerMessages(messages){
+function renderOwnerMessages(messages,updateScene=true){
  ownerMessages=Array.isArray(messages)?messages:[];
- if(mailbox3d)mailbox3d.setLetters(ownerMessages.length,0,ownerMessages);
+ if(updateScene&&mailbox3d)mailbox3d.setLetters(ownerMessages.length,0,ownerMessages);
  const host=$("ownerRevealedMessages");if(!host)return;
  host.replaceChildren();
  const heading=document.createElement("h2");heading.textContent="Your New Year wishes";
@@ -112,6 +112,33 @@ function renderOwnerMessages(messages){
  update();const unread=ownerMessages.length-Object.values(read).filter(Boolean).length;const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(unread);const latest=$("ownerLatestStatus");if(latest)latest.textContent=ownerMessages.length?"Revealed":"None";host.hidden=false;
 }
 
+async function syncOwnerRelease(){
+ const token=get(OWNER_TOKEN_KEY);if(!token||!mailboxId)return false;
+ try{
+  const d=await api("/owner/"+token);
+  if(!d.released){
+   clearTimeout(revealTimer);
+   const wait=Math.max(1000,Math.min(5000,new Date(d.releaseAt).getTime()-Date.now()+250));
+   revealTimer=setTimeout(syncOwnerRelease,wait);
+   return false;
+  }
+  clearTimeout(revealTimer);revealTimer=null;
+  const wasReleased=ownerReleased;ownerReleased=true;
+  $("ownerStatus").textContent="Your messages are revealed.";
+  $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
+  ownerMessages=Array.isArray(d.messages)?d.messages:[];
+  if(Number.isFinite(d.messageCount))count(d.messageCount,true);
+  renderOwnerMessages(ownerMessages,!wasReleased);
+  mailbox3d?.resize();
+  if(!wasReleased)showOwnerRevealCelebration();
+  return true;
+ }catch(e){
+  $("ownerError").textContent=e.message;
+  clearTimeout(revealTimer);
+  revealTimer=setTimeout(syncOwnerRelease,5000);
+  return false;
+ }
+}
 async function openFallingLetter(index=0){
  if(!mailboxId)return;
  const token=get(OWNER_TOKEN_KEY);
@@ -119,10 +146,11 @@ async function openFallingLetter(index=0){
  try{
   const d=await api("/owner/"+token);
   if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
-  ownerReleased=true;$("ownerStatus").textContent="Your messages are revealed.";
+  ownerReleased=true;clearTimeout(revealTimer);revealTimer=null;$("ownerStatus").textContent="Your messages are revealed.";
   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
   ownerMessages=Array.isArray(d.messages)?d.messages:[];
-  renderOwnerMessages(ownerMessages);
+  renderOwnerMessages(ownerMessages,false);
+  mailbox3d?.setLetters(ownerMessages.length,0,ownerMessages);
   showLetterReader(Math.max(0,Math.min(index,ownerMessages.length-1)));
  }catch(e){$("ownerError").textContent=e.message}
 }
@@ -160,7 +188,7 @@ function showLetterReader(index){
  modal.querySelector(".letter-prev").disabled=index===0;modal.querySelector(".letter-next").disabled=index===ownerMessages.length-1;
  modal.hidden=false;document.body.classList.add("letter-reader-open");modal.querySelector(".individual-letter-close").focus();
 }
-async function openOwner(id){mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());$("ownerError").textContent="";try{let token=get(OWNER_TOKEN_KEY),d=null;if(token){try{d=await api("/owner/"+token)}catch(e){if(!/invalid or expired/i.test(e.message))throw e;token=null}}if(!token){throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");}$("ownerGreeting").textContent="Your mailbox, "+d.ownerName;count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);countdown(d.releaseAt,"ownerCountdown");$("ownerStatus").textContent=d.released?"Your messages are revealed.":"Your mailbox is sealed until the countdown ends.";if(d.released){$("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);$("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration()}else{$("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";}}catch(e){$("ownerError").textContent=e.message}}
+async function openOwner(id){mailboxId=id;showOnly("my-mailbox");requestAnimationFrame(()=>mailbox3d?.resize());$("ownerError").textContent="";try{let token=get(OWNER_TOKEN_KEY),d=null;if(token){try{d=await api("/owner/"+token)}catch(e){if(!/invalid or expired/i.test(e.message))throw e;token=null}}if(!token){throw Error("Your private owner link is not saved on this browser. Open the original private owner link to access your mailbox.");}$("ownerGreeting").textContent="Your mailbox, "+d.ownerName;count(d.messageCount,true);ownerReleased=!!d.released;renderMailboxScene(d.messageCount);countdown(d.releaseAt,"ownerCountdown",()=>syncOwnerRelease());$("ownerStatus").textContent=d.released?"Your messages are revealed.":"Your mailbox is sealed until the countdown ends.";if(d.released){$("ownerRevealButton").hidden=false;renderOwnerMessages(d.messages||[]);$("ownerShareActions").hidden=false;if(mailbox3d)mailbox3d.resize();showOwnerRevealCelebration()}else{$("ownerShareActions").hidden=true;$("ownerRevealedMessages").hidden=true;const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";const latest=$("ownerLatestStatus");if(latest)latest.textContent="Sealed";}}catch(e){$("ownerError").textContent=e.message}}
 function renderMessages(messages){count(messages.length);$("messageList").replaceChildren();$("revealedCount").textContent=messages.length+" message"+(messages.length===1?"":"s")+" collected";if(!messages.length){const p=document.createElement("p");p.textContent="No messages were submitted."; $("messageList").append(p);return}for(const m of messages){const a=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p");a.className="revealed-message letter-"+(m.letter_style||"classic");h.textContent=m.sender_name;p.textContent=m.message;a.append(h,p);$("messageList").append(a)}}
 async function openLetter(id){mailboxId=id;showOnly("letter");$("letterOwnerName").textContent="Your mailbox";try{const d=await api("/mailboxes/"+id);$("letterOwnerName").textContent=d.ownerName+"’s mailbox";$("letterCountdown").textContent="Reveal: "+new Date(d.releaseAt).toLocaleString()}catch(e){$("letterOwnerName").textContent="Your mailbox is ready";$("letterCountdown").textContent=""}}
 async function loadMailbox(id){mailboxId=id;showOnly("mailbox");$("arrivalCopy").textContent="Leave your name and a New Year message. Every wish stays sealed until the reveal.";try{const d=await api("/mailboxes/"+id);if(!d.released)writeCache("mailbox:"+id,d);$("arrivalTitle").textContent="A New Year mailbox for "+d.ownerName;$("mailboxLabel").textContent=d.ownerName.toUpperCase()+"'S MAILBOX";const publicCounter=$("messageCounter");if(publicCounter)publicCounter.hidden=true;countdown(d.releaseAt,"tapHint");if(d.released){$("submissionPanel").hidden=true;$("senderCountdownPanel").hidden=true;$("revealedMessages").hidden=false;renderMessages(d.messages||[]);$("arrivalCopy").textContent="The New Year wishes have been revealed.";const celebration=$("revealCelebration");if(celebration){celebration.hidden=false;document.body.classList.add("new-year-reveal")}}else{$("submissionPanel").hidden=false;$("revealedMessages").hidden=true;restoreDraft(id);updateLivePreview();}}catch(e){$("arrivalTitle").textContent="Mailbox not found";$("arrivalCopy").textContent=e.message;$("submissionPanel").hidden=true;$("tapHint").textContent=""}}
@@ -471,7 +499,7 @@ async function initMailbox3D(){
    envelopeGroup.clear();envelopeMeshes.length=0;
    const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+160;
    for(let local=0;local<count;local++){
-    const index=first+local,record=letterRecords[index]||{},style=String(record.letterStyle||record.style||"classic").toLowerCase(),palette=envelopePalettes[style]||envelopePalettes.classic;
+    const index=first+local,record=letterRecords[index]||{},style=String(record.letter_style||record.letterStyle||record.style||"classic").toLowerCase(),palette=envelopePalettes[style]||envelopePalettes.classic;
     const paper=mat(palette.paper,.76),flapMat=mat(palette.flap,.8),inkMat=new THREE.MeshStandardMaterial({color:palette.ink,roughness:.9}),edgeMat=mat(palette.edge,.62),sealMat=mat(palette.seal,.38,.08);
     const g=new THREE.Group();
     const body=new THREE.Mesh(new RoundedBoxGeometry(.72,.48,.085),paper);body.castShadow=true;body.receiveShadow=true;g.add(body);
@@ -502,7 +530,7 @@ async function initMailbox3D(){
    }
   };
   const pickEnvelope=e=>{
-   if(!ownerReleased||!envelopeMeshes.length)return;
+   if(!envelopeMeshes.length)return;
    const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
    raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(envelopeMeshes,true)[0];
    if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx))openFallingLetter(idx)}
