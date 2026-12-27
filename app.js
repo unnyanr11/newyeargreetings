@@ -11,6 +11,50 @@ function toast(s){const t=$("toast");if(!t)return;t.textContent=s;t.classList.ad
 function urlFor(id){return location.origin+"/mailbox/"+encodeURIComponent(id)}
 function ownerUrl(token){return location.origin+"/my-mailbox/"+encodeURIComponent(token)}
 
+function publicMailboxShareText(link){
+ return "💌 I’ve opened my Midnight Mailbox for 2027!\n\nLeave me a personal New Year wish here:\n"+link+"\n\nYour message will stay sealed until the New Year reveal. ✨";
+}
+function drawStoryText(ctx,text,x,y,maxWidth,lineHeight,maxLines=9){
+ const words=String(text||"").split(/\s+/);let line="",lines=[];
+ for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word;if(lines.length>=maxLines)break}else line=next}
+ if(line&&lines.length<maxLines)lines.push(line);
+ if(words.length&&lines.length===maxLines)lines[lines.length-1]=lines[lines.length-1].replace(/[.,;:]?$/,"…");
+ lines.forEach((value,index)=>ctx.fillText(value,x,y+index*lineHeight));
+ return y+lines.length*lineHeight;
+}
+async function makeStoryFile({eyebrow,title,body,footer,link,filename="midnight-mail-story.png"}){
+ const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;
+ const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Story image generation is unavailable.");
+ const gradient=ctx.createLinearGradient(0,0,1080,1920);gradient.addColorStop(0,"#304967");gradient.addColorStop(.55,"#182b45");gradient.addColorStop(1,"#091321");
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1920);
+ const glow=ctx.createRadialGradient(540,480,30,540,480,760);glow.addColorStop(0,"rgba(244,207,145,.22)");glow.addColorStop(1,"rgba(244,207,145,0)");ctx.fillStyle=glow;ctx.fillRect(0,0,1080,1300);
+ ctx.strokeStyle="rgba(244,207,145,.72)";ctx.lineWidth=3;ctx.strokeRect(46,46,988,1828);ctx.strokeStyle="rgba(244,207,145,.22)";ctx.lineWidth=1;ctx.strokeRect(67,67,946,1786);
+ ctx.textAlign="center";ctx.fillStyle="#f4cf91";ctx.font="700 34px Georgia";ctx.fillText("✦  MIDNIGHT MAIL  ✦",540,190);
+ ctx.font="700 24px Arial";ctx.fillStyle="#d8c39e";ctx.fillText(String(eyebrow||"A LITTLE NEW YEAR MAGIC").toUpperCase(),540,310);
+ ctx.fillStyle="#fff0d6";ctx.font="600 76px Georgia";drawStoryText(ctx,title||"A New Year wish",540,445,840,92,2);
+ ctx.strokeStyle="#f4cf91";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(270,640);ctx.lineTo(810,640);ctx.stroke();
+ ctx.fillStyle="#fff4df";ctx.font="42px Georgia";ctx.textAlign="left";
+ const after=drawStoryText(ctx,body,132,760,816,68,10);
+ const footerY=Math.min(1570,Math.max(1450,after+90));
+ ctx.textAlign="center";ctx.fillStyle="#f4cf91";ctx.font="italic 38px Georgia";drawStoryText(ctx,footer||"Wishing you a beautiful 2027 ✨",540,footerY,850,54,2);
+ if(link){ctx.fillStyle="#fff0d6";ctx.font="28px Arial";drawStoryText(ctx,link,540,1740,850,40,2)}
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+ if(!blob)throw new Error("Could not create the Instagram Story image.");
+ return new File([blob],filename,{type:"image/png"});
+}
+async function shareStoryImage(options){
+ try{
+  const file=await makeStoryFile(options);
+  if(navigator.share&&navigator.canShare?.({files:[file]})){
+   await navigator.share({files:[file],title:options.title||"Midnight Mail · New Year 2027",text:options.shareText||"A little New Year magic ✨"});
+  }else{
+   const url=URL.createObjectURL(file),a=document.createElement("a");a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+   toast("Your Story template is saved. Upload the image to Instagram Stories.");
+  }
+ }catch(error){if(error?.name!=="AbortError")toast(error?.message||"Could not create the Story image. Please try again.");}
+}
+function shareWhatsApp(text){window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener,noreferrer")}
+
 function downloadMailboxLinks(format,publicLink,privateLink){
  if(!publicLink||!privateLink){toast("Both mailbox links are not available yet.");return}
  const content=["MIDNIGHT MAIL - YOUR MAILBOX LINKS","","PUBLIC MAILBOX LINK",publicLink,"","PRIVATE OWNER LINK",privateLink,"","SECURITY NOTICE","Keep your private owner link secret. Anyone with it can access your owner mailbox and messages."];
@@ -104,6 +148,11 @@ function openOwnerUtility(kind){
   const downloadActions=utilityNode("div","mailbox-download-actions");
   for(const format of ["txt","pdf"]){const button=utilityNode("button","button "+(format==="pdf"?"button-gold":"button-quiet"),"Download "+format.toUpperCase());button.type="button";button.addEventListener("click",()=>downloadMailboxLinks(format,publicLink,privateLink));downloadActions.append(button)}
   downloads.append(downloadActions);content.append(downloads);
+  const sharing=utilityNode("section","owner-public-share");
+  sharing.append(utilityNode("p","","Share your public mailbox with a little New Year magic."));
+  const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!publicLink;whatsapp.addEventListener("click",()=>shareWhatsApp(publicMailboxShareText(publicLink)));
+  const instagram=utilityNode("button","button button-quiet","Share Story template");instagram.type="button";instagram.disabled=!publicLink;instagram.addEventListener("click",()=>shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link:publicLink,filename:"midnight-mailbox-invite.png",shareText:publicMailboxShareText(publicLink)}));
+  sharing.append(whatsapp,instagram);content.append(sharing);
  }
  modal.hidden=false;modal.setAttribute("aria-hidden","false");document.body.classList.add("owner-utility-open");
  $("ownerUtilityClose")?.focus();
@@ -247,7 +296,7 @@ function scheduleSessionSave(){clearTimeout(sessionSaveTimer);sessionSaveTimer=s
 function validSavedPath(path){if(typeof path!=="string"||!path.startsWith("/")||path.startsWith("//"))return false;return path==="/"||path==="/create"||path==="/how"||path==="/dashboard"||path==="/my-mailbox"||/^\/mailbox\/[A-Za-z0-9_-]{32}(?:\?.*)?$/.test(path)||/^\/letter\/[A-Za-z0-9_-]{32}$/.test(path)||/^\/my-mailbox\/[A-Za-z0-9_-]{40,50}$/.test(path)}
 function navigate(path,replace=false){if(replace)history.replaceState({}, "",path);else history.pushState({}, "",path);saveLastSession(0);route()}
 function showCreate(){const popup=$("globalFriendsPopup");if(popup&&!popup.hidden)closeSocialPopup();navigate("/create")}
-async function createMailbox(){const form=$("mailboxForm"),error=$("formError"),btn=form?.querySelector('[type="submit"]'),cancel=$("cancelCreator");if(!form||btn?.disabled)return;error.textContent="";const original=btn?.textContent||"Create mailbox →";if(btn){btn.disabled=true;btn.classList.add("is-loading");btn.setAttribute("aria-busy","true");btn.textContent="Creating mailbox…"}if(cancel)cancel.disabled=true;try{const data=await api("/mailboxes",{method:"POST",body:JSON.stringify({ownerName:$("ownerName").value.trim(),timeZone:zone,browserId:browserId()})});pendingMailboxId=data.id;mailboxId=data.id;set(OWNER_KEY,data.id);if(data.ownerToken)set(OWNER_TOKEN_KEY,data.ownerToken);else throw Error("Mailbox created, but the private owner link was not returned. Please contact support before closing this window.");const pub=urlFor(data.id),priv=ownerUrl(data.ownerToken);$("shareUrl").value=pub;$("shareOwnerUrl").value=priv;$("whatsappShare").href="https://wa.me/?text="+encodeURIComponent("Leave me a New Year message: "+pub);form.hidden=true;$("shareResult").hidden=false;$("creatorTitle").textContent="Your mailbox is ready!";document.querySelector(".dialog-intro")?.setAttribute("hidden","");if(socialPopupState().welcomeDismissed)setTimeout(()=>showGlobalFriendsPopup("created"),450);}catch(e){error.textContent=e.message}finally{if(btn){btn.disabled=false;btn.classList.remove("is-loading");btn.removeAttribute("aria-busy");btn.textContent=original}if(cancel)cancel.disabled=false}}
+async function createMailbox(){const form=$("mailboxForm"),error=$("formError"),btn=form?.querySelector('[type="submit"]'),cancel=$("cancelCreator");if(!form||btn?.disabled)return;error.textContent="";const original=btn?.textContent||"Create mailbox →";if(btn){btn.disabled=true;btn.classList.add("is-loading");btn.setAttribute("aria-busy","true");btn.textContent="Creating mailbox…"}if(cancel)cancel.disabled=true;try{const data=await api("/mailboxes",{method:"POST",body:JSON.stringify({ownerName:$("ownerName").value.trim(),timeZone:zone,browserId:browserId()})});pendingMailboxId=data.id;mailboxId=data.id;set(OWNER_KEY,data.id);if(data.ownerToken)set(OWNER_TOKEN_KEY,data.ownerToken);else throw Error("Mailbox created, but the private owner link was not returned. Please contact support before closing this window.");const pub=urlFor(data.id),priv=ownerUrl(data.ownerToken);$("shareUrl").value=pub;$("shareOwnerUrl").value=priv;$("whatsappShare").href="https://wa.me/?text="+encodeURIComponent(publicMailboxShareText(pub));form.hidden=true;$("shareResult").hidden=false;$("creatorTitle").textContent="Your mailbox is ready!";document.querySelector(".dialog-intro")?.setAttribute("hidden","");if(socialPopupState().welcomeDismissed)setTimeout(()=>showGlobalFriendsPopup("created"),450);}catch(e){error.textContent=e.message}finally{if(btn){btn.disabled=false;btn.classList.remove("is-loading");btn.removeAttribute("aria-busy");btn.textContent=original}if(cancel)cancel.disabled=false}}
 
 const SOCIAL_POPUP_KEY="mm-global-friends-popup-v4";
 function socialPopupState(){try{return JSON.parse(localStorage.getItem(SOCIAL_POPUP_KEY)||"{}")}catch{return {}}}
@@ -323,13 +372,20 @@ function renderFallbackLetters(total){
   letter.type="button";letter.className="falling-mail";letter.disabled=!ownerReleased;
   letter.setAttribute("aria-label","Letter "+(index+1)+(ownerReleased?" — open letter":" — sealed until reveal"));
   letter.style.setProperty("--fall-delay",(index*1.35)+"s");
-  letter.style.setProperty("--land-x",(((index%5)-2)*44)+"px");
-  letter.style.setProperty("--land-y",(190+Math.floor(index/5)*8)+"px");
-  letter.style.setProperty("--land-rotate",((index%7-3)*8)+"deg");
-  letter.addEventListener("click",()=>{if(ownerReleased)openFallingLetter(index)});
+  letter.style.setProperty("--land-x",((Math.random()-.5)*Math.min(360,ground.clientWidth*.78))+"px");
+  letter.style.setProperty("--land-y",(170+Math.random()*100)+"px");
+  letter.style.setProperty("--land-rotate",((Math.random()-.5)*38)+"deg");
+  const alreadyOpened=!!ownerMessages[index]?.opened_at;letter.disabled=!ownerReleased||alreadyOpened;
+  if(alreadyOpened)letter.setAttribute("aria-label","Letter "+(index+1)+" — already opened");
+  letter.addEventListener("click",()=>{if(ownerReleased&&!alreadyOpened)openFallingLetter(index);else if(alreadyOpened)toast("This letter has already been opened.")});
   ground.append(letter);
  }
 }
+function getOpenedLetterCache(id){
+ try{const value=JSON.parse(sessionStorage.getItem("mm-opened-letter:"+mailboxId+":"+id)||"null");return value&&String(value.id)===String(id)&&typeof value.message==="string"?value:null}catch{return null}
+}
+function saveOpenedLetterCache(letter){try{sessionStorage.setItem("mm-opened-letter:"+mailboxId+":"+letter.id,JSON.stringify(letter))}catch{}}
+function clearOpenedLetterCache(id){try{sessionStorage.removeItem("mm-opened-letter:"+mailboxId+":"+id)}catch{}}
 function renderOwnerMessages(messages,updateScene=true){
  ownerMessages=Array.isArray(messages)?messages:[];
  if(updateScene&&mailbox3d)mailbox3d.setLetters(ownerMessages.length,0,ownerMessages);
@@ -337,20 +393,21 @@ function renderOwnerMessages(messages,updateScene=true){
  host.replaceChildren();
  const heading=document.createElement("h2");heading.textContent="Your New Year wishes";
  const summary=document.createElement("p");summary.className="owner-read-summary";
- const key="mm-read:"+mailboxId;
- let read={};try{read=JSON.parse(localStorage.getItem(key)||"{}")}catch{}
- const update=()=>{const n=Object.values(read).filter(Boolean).length;summary.textContent=n+" of "+ownerMessages.length+" marked as read";const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(ownerMessages.length-n);};
+ summary.textContent="Open each letter once. Closing it permanently deletes it.";
+ const unread=ownerMessages.filter(message=>!message.opened_at).length;
+ const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(unread);
+ const latest=$("ownerLatestStatus");if(latest)latest.textContent=ownerMessages.some(message=>message.opened_at)?"Some letters opened":"Revealed";
  host.append(heading,summary);
  ownerMessages.forEach((m,i)=>{
-  const card=document.createElement("article");card.className="revealed-message owner-message letter-"+(m.letter_style||"classic")+(read[i]?" is-read":"");
+  const card=document.createElement("article");card.className="revealed-message owner-message letter-"+(m.letter_style||"classic")+(m.opened_at?" is-read":"");
   const title=document.createElement("h3");title.textContent=m.sender_name||"A friend";
-  const body=document.createElement("p");body.textContent=m.message||"";
+  const status=document.createElement("p");status.className="owner-letter-status";status.textContent=m.opened_at?"Already opened — this letter cannot be opened again.":"A sealed wish, waiting for its one-time opening.";
   const actions=document.createElement("div");actions.className="message-owner-actions";
-  const toggle=document.createElement("button");toggle.type="button";toggle.className="button button-quiet";toggle.textContent=read[i]?"Mark unread":"Mark as read";
-  toggle.addEventListener("click",()=>{read[i]=!read[i];try{localStorage.setItem(key,JSON.stringify(read))}catch{}card.classList.toggle("is-read",!!read[i]);toggle.textContent=read[i]?"Mark unread":"Mark as read";update()});
-  actions.append(toggle);card.append(title,body,actions);host.append(card);
+  const open=document.createElement("button");open.type="button";open.className="button "+(m.opened_at?"button-quiet":"button-gold");open.textContent=m.opened_at?"Already opened":"Open letter";open.disabled=!ownerReleased||!!m.opened_at;
+  open.addEventListener("click",()=>openFallingLetter(i));
+  actions.append(open);card.append(title,status,actions);host.append(card);
  });
- update();const unread=ownerMessages.length-Object.values(read).filter(Boolean).length;const unreadEl=$("ownerUnreadTotal");if(unreadEl)unreadEl.textContent=String(unread);const latest=$("ownerLatestStatus");if(latest)latest.textContent=ownerMessages.length?"Revealed":"None";host.hidden=false;
+ host.hidden=false;
 }
 
 async function syncOwnerRelease(data=null){
@@ -378,60 +435,84 @@ async function syncOwnerRelease(data=null){
 }
 async function openFallingLetter(index=0){
  if(!mailboxId)return;
- const token=get(OWNER_TOKEN_KEY);
- if(!token){toast("Open your private mailbox link to continue.");return}
+ const token=get(OWNER_TOKEN_KEY);if(!token){toast("Open your private mailbox link to continue.");return}
  try{
-  let messages=ownerMessages;
   if(!ownerReleased){
    const d=await api("/owner/"+token);
    if(d.clockMismatch){holdOwnerRevealForClock(serverClockMismatchCopy());return}
    if(!d.released){toast("This letter is still sealed. Come back when the reveal time arrives.");return}
-   const clockCheck=await verifyClockForRelease();
-   if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
-   ownerReleased=true;$("ownerStatus").textContent="Your messages are revealed.";
-   $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
-   messages=Array.isArray(d.messages)?d.messages:[];
-   ownerMessages=messages;
-   renderFallbackLetters(messages.length);
-   renderOwnerMessages(messages,false);
-   mailbox3d?.setLetters(messages.length,0,messages);
+   const clockCheck=await verifyClockForRelease();if(!clockCheck.ok){holdOwnerRevealForClock(clockCheck.message);return}
+   ownerReleased=true;ownerMessages=Array.isArray(d.messages)?d.messages:[];
+   $("ownerStatus").textContent="Your messages are revealed."; $("ownerRevealButton").hidden=false;$("ownerShareActions").hidden=false;
+   renderFallbackLetters(ownerMessages.length);renderOwnerMessages(ownerMessages,false);mailbox3d?.setLetters(ownerMessages.length,0,ownerMessages);
   }
-  if(!messages.length){toast("There are no letters to open yet.");return}
-  showLetterReader(Math.max(0,Math.min(index,messages.length-1)));
- }catch(e){$("ownerError").textContent=e.message}
+  const record=ownerMessages[index];if(!record)return;
+  let letter=getOpenedLetterCache(record.id);
+  if(!letter){
+   if(record.opened_at){toast("This letter has already been opened and cannot be opened again.");return}
+   const opened=await api("/owner/"+token+"/messages/"+encodeURIComponent(record.id)+"/open",{method:"POST",body:"{}"});
+   letter=opened.letter;if(!letter||String(letter.id)!==String(record.id))throw new Error("The opened letter could not be verified.");
+   ownerMessages[index]={...record,opened_at:letter.opened_at||new Date().toISOString()};saveOpenedLetterCache(letter);renderOwnerMessages(ownerMessages,false);
+  }
+  showLetterReader(index,letter);
+ }catch(error){
+  if(error.status===409&&ownerMessages[index]){ownerMessages[index]={...ownerMessages[index],opened_at:ownerMessages[index].opened_at||new Date().toISOString()};renderOwnerMessages(ownerMessages,false)}
+  $("ownerError").textContent=error.message||"This letter could not be opened.";
+ }
 }
-function markLetterRead(index){
- const key="mm-read:"+mailboxId;let read={};try{read=JSON.parse(localStorage.getItem(key)||"{}")}catch{}
- if(read[index])return;
- const button=$("ownerRevealedMessages")?.querySelectorAll(".owner-message")[index]?.querySelector(".message-owner-actions button");
- if(button)button.click();
- else{read[index]=true;try{localStorage.setItem(key,JSON.stringify(read))}catch{}}
+function requestCloseLetterReader(){
+ const modal=$("individualLetterReader");if(!modal||modal.hidden)return;
+ const confirmation=modal.querySelector(".letter-delete-confirmation");
+ if(confirmation){confirmation.hidden=false;confirmation.querySelector(".letter-delete-button")?.focus()}
 }
-function closeLetterReader(){
- const modal=$("individualLetterReader");if(!modal)return;modal.hidden=true;
- document.body.classList.remove("letter-reader-open");
- modal._returnFocus?.focus?.();
- maybeShowLetterSocialPopup();
+function keepReadingLetter(){
+ const modal=$("individualLetterReader");if(!modal)return;
+ const confirmation=modal.querySelector(".letter-delete-confirmation");if(confirmation)confirmation.hidden=true;
+ modal.querySelector(".individual-letter-close")?.focus();
 }
-function showLetterReader(index){
- const m=ownerMessages[index];if(!m)return;
+async function deleteOpenedLetter(){
+ const modal=$("individualLetterReader");if(!modal||!modal._letter)return;
+ const token=get(OWNER_TOKEN_KEY),letter=modal._letter,button=modal.querySelector(".letter-delete-button"),error=modal.querySelector(".letter-delete-error");
+ if(!token){if(error)error.textContent="Your private owner link is unavailable. Reopen it and try again.";return}
+ if(button){button.disabled=true;button.textContent="Deleting…"}if(error)error.textContent="";
+ try{
+  const result=await api("/owner/"+token+"/messages/"+encodeURIComponent(letter.id)+"/delete",{method:"POST",body:"{}"});
+  clearOpenedLetterCache(String(letter.id));ownerMessages=ownerMessages.filter(item=>String(item.id)!==String(letter.id));
+  modal._letter=null;modal.hidden=true;modal.querySelector(".letter-delete-confirmation").hidden=true;document.body.classList.remove("letter-reader-open");
+  const nextCount=Number.isFinite(result.messageCount)?result.messageCount:ownerMessages.length;
+  count(nextCount,true);renderMailboxScene(ownerMessages.length);renderOwnerMessages(ownerMessages,false);
+  $("ownerStatus").textContent=ownerMessages.length?"Your mailbox is revealed. Each letter can be opened once.":"All letters have been opened and removed from your mailbox.";
+  modal._returnFocus?.focus?.();toast("Letter deleted permanently. It cannot be opened again.");
+ }catch(problem){if(error)error.textContent=problem.message||"The letter could not be deleted. Please try again."}
+ finally{if(button){button.disabled=false;button.textContent="Delete message & close"}}
+}
+function showLetterReader(index,letter){
+ if(!letter)return;
  let modal=$("individualLetterReader");
  if(!modal){
   modal=document.createElement("section");modal.id="individualLetterReader";modal.className="individual-letter-reader";
-  modal.innerHTML='<div class="individual-letter-card" role="dialog" aria-modal="true" aria-labelledby="individualLetterTitle"><button type="button" class="individual-letter-close" aria-label="Close letter">×</button><p class="eyebrow">A NEW YEAR WISH · 2027</p><p class="individual-letter-index"></p><h2 id="individualLetterTitle" tabindex="-1"></h2><p class="individual-letter-body"></p><div class="individual-letter-nav"><button type="button" class="button button-quiet letter-prev">← Previous</button><button type="button" class="button button-gold letter-next">Next letter →</button></div></div>';
+  modal.innerHTML='<div class="individual-letter-card" role="dialog" aria-modal="true" aria-labelledby="individualLetterTitle"><button type="button" class="individual-letter-close" aria-label="Close letter">×</button><p class="eyebrow">A NEW YEAR WISH · 2027</p><p class="individual-letter-index"></p><h2 id="individualLetterTitle" tabindex="-1"></h2><p class="individual-letter-body"></p><div class="individual-letter-share"><button type="button" class="button button-whatsapp letter-share-whatsapp">Share on WhatsApp</button><button type="button" class="button button-quiet letter-share-instagram">Share Story image</button></div><p class="letter-share-note">Share this wish with someone. Your private owner link is never included.</p><div class="letter-delete-confirmation" hidden role="alertdialog" aria-modal="true" aria-labelledby="letterDeleteTitle"><p class="eyebrow">ONE-TIME LETTER</p><h3 id="letterDeleteTitle">Close this letter?</h3><p>Once you close it, this letter will be permanently deleted and cannot be opened again.</p><div class="letter-delete-actions"><button type="button" class="button button-gold letter-delete-button">Delete message &amp; close</button><button type="button" class="button button-quiet letter-keep-button">Keep reading</button></div><p class="letter-delete-error" role="alert"></p></div></div>';
   document.body.append(modal);
-  modal.querySelector(".individual-letter-close").addEventListener("click",closeLetterReader);
-  modal.addEventListener("click",e=>{if(e.target===modal)closeLetterReader()});
-  modal.querySelector(".letter-prev").addEventListener("click",()=>showLetterReader(Math.max(0,Number(modal.dataset.index)-1)));
-  modal.querySelector(".letter-next").addEventListener("click",()=>showLetterReader(Math.min(ownerMessages.length-1,Number(modal.dataset.index)+1)));
-  modal.addEventListener("keydown",e=>{if(e.key!=="Tab")return;const nodes=[...modal.querySelectorAll('button:not([disabled]),[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')];if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
-  document.addEventListener("keydown",e=>{if(modal.hidden)return;if(e.key==="Escape"){closeLetterReader();return}if(e.key==="ArrowLeft")showLetterReader(Math.max(0,Number(modal.dataset.index)-1));if(e.key==="ArrowRight")showLetterReader(Math.min(ownerMessages.length-1,Number(modal.dataset.index)+1))});
+  modal.querySelector(".individual-letter-close").addEventListener("click",requestCloseLetterReader);
+  modal.addEventListener("click",event=>{if(event.target===modal)requestCloseLetterReader()});
+  modal.querySelector(".letter-delete-button").addEventListener("click",deleteOpenedLetter);
+  modal.querySelector(".letter-keep-button").addEventListener("click",keepReadingLetter);
+  modal.querySelector(".letter-share-whatsapp").addEventListener("click",()=>{const current=modal._letter;if(current)shareWhatsApp("💌 A New Year wish from Midnight Mail\n\n“"+current.message+"”\n\n— "+(current.sender_name||"A friend")+"\n\nHappy New Year 2027! ✨")});
+  modal.querySelector(".letter-share-instagram").addEventListener("click",()=>{const current=modal._letter;if(current)shareStoryImage({eyebrow:"A NEW YEAR WISH",title:"A little wish for you",body:"“"+current.message+"”\n\n— "+(current.sender_name||"A friend"),footer:"A wish delivered with love · Midnight Mail 2027",filename:"midnight-mail-new-year-wish.png"})});
+  modal.addEventListener("keydown",event=>{
+   if(event.key==="Escape"){event.preventDefault();const confirmation=modal.querySelector(".letter-delete-confirmation");if(confirmation&&!confirmation.hidden)keepReadingLetter();else requestCloseLetterReader();return}
+   if(event.key!=="Tab")return;
+   const nodes=[...modal.querySelectorAll('button:not([disabled]),[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(node=>!node.closest("[hidden]"));
+   if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];
+   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+  });
  }
  if(modal.hidden)modal._returnFocus=document.activeElement;
- markLetterRead(index);
- modal.dataset.index=String(index);modal.querySelector(".individual-letter-index").textContent="LETTER "+(index+1)+" OF "+ownerMessages.length;
- modal.querySelector("h2").textContent=m.sender_name||"A friend";modal.querySelector(".individual-letter-body").textContent=m.message||"";
- modal.querySelector(".letter-prev").disabled=index===0;modal.querySelector(".letter-next").disabled=index===ownerMessages.length-1;
+ modal._letter=letter;modal.dataset.index=String(index);modal.dataset.messageId=String(letter.id);
+ modal.querySelector(".individual-letter-index").textContent="LETTER "+(index+1)+" OF "+ownerMessages.length+" · ONE-TIME OPENING";
+ modal.querySelector("h2").textContent=letter.sender_name||"A friend";
+ modal.querySelector(".individual-letter-body").textContent=letter.message||"";
+ modal.querySelector(".letter-delete-confirmation").hidden=true;modal.querySelector(".letter-delete-error").textContent="";
  modal.hidden=false;document.body.classList.add("letter-reader-open");modal.querySelector(".individual-letter-close").focus();
 }
 async function refreshOwnerMailbox(){
@@ -489,7 +570,7 @@ async function openOwner(id,initialData=null){
   const unread=$("ownerUnreadTotal");if(unread)unread.textContent="—";
   const latest=$("ownerLatestStatus");if(latest)latest.textContent="Unavailable";
   $("ownerStatus").textContent="Mailbox details are temporarily unavailable.";
-  $("ownerError").textContent=e.status===404?"This private owner link is invalid or has been replaced. Open the latest private owner link, or use the saved mailbox on this browser.":e.message;
+  $("ownerError").textContent=e.status===404?"This private owner link is invalid or expired. Open your original private owner link.":e.message;
  }
 }
 function renderMessages(messages){count(messages.length);$("messageList").replaceChildren();$("revealedCount").textContent=messages.length+" message"+(messages.length===1?"":"s")+" collected";if(!messages.length){const p=document.createElement("p");p.textContent="No messages were submitted."; $("messageList").append(p);return}for(const m of messages){const a=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p");a.className="revealed-message letter-"+(m.letter_style||"classic");h.textContent=m.sender_name;p.textContent=m.message;a.append(h,p);$("messageList").append(a)}}
@@ -526,10 +607,9 @@ async function loadMailbox(id){
     const celebration=$("revealCelebration");if(celebration)celebration.hidden=true;
     return;
    }
-   $("submissionPanel").hidden=true;
-     $("revealedMessages").hidden=false;
-   renderMessages(d.messages||[]);
-   $("arrivalCopy").textContent="The New Year wishes have been revealed.";
+   $("submissionPanel").hidden=true;$("revealedMessages").hidden=true;
+   $("arrivalTitle").textContent="The New Year wishes have arrived";
+   $("arrivalCopy").textContent="The mailbox has been revealed. The owner can open each letter once from their private mailbox.";
    const celebration=$("revealCelebration");
    if(celebration){celebration.hidden=false;document.body.classList.add("new-year-reveal")}
   }else{
@@ -573,7 +653,7 @@ async function route(){const path=location.pathname.replace(/\/+$/,"")||"/";cons
    showOnly("my-mailbox");
    const total=$("ownerMessageTotal");if(total)total.textContent="—";
    $("ownerStatus").textContent="Mailbox details are temporarily unavailable.";
-   $("ownerError").textContent=e.status===404?"This private owner link is invalid or expired. If you recently replaced it, open the latest private owner link.":e.message;
+   $("ownerError").textContent=e.status===404?"This private owner link is invalid or expired. Open your original private owner link.":e.message;
   }
  }else navigate("/",true);
  return;
@@ -588,6 +668,7 @@ $("messageForm").addEventListener("submit",async e=>{e.preventDefault();$("messa
 $("closeCelebration")?.addEventListener("click",()=>{$("revealCelebration").hidden=true;document.body.classList.remove("new-year-reveal")});$("messageText").addEventListener("input",()=>{$("messageCount").textContent=$("messageText").value.length+" / 420";saveDraft();updateLivePreview()});$("messageSender").addEventListener("input",()=>{saveDraft();updateLivePreview()});document.querySelectorAll('input[name="letterStyle"]').forEach(x=>x.addEventListener("change",()=>{saveDraft();updateLivePreview()}));
 async function copy(id){try{await navigator.clipboard.writeText($(id).value);toast("Link copied!")}catch{$(id).select();toast("Select and copy your link.")}}
 $("copyLink").addEventListener("click",()=>copy("shareUrl"));$("copyOwnerLink").addEventListener("click",()=>copy("shareOwnerUrl"));
+$("instagramShare")?.addEventListener("click",()=>{const link=$("shareUrl")?.value||"";shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"I’ve opened my Midnight Mailbox for 2027. Leave me a personal message and make my New Year a little brighter.",footer:"Drop a little love in my mailbox ✨",link,filename:"midnight-mailbox-invite.png",shareText:publicMailboxShareText(link)})});
 document.querySelectorAll("[data-download-links]").forEach(button=>button.addEventListener("click",()=>downloadCurrentMailboxLinks(button.dataset.downloadLinks)));
 $("ownerRefresh").addEventListener("click",()=>openOwner(mailboxId));
 $("ownerPageRefresh")?.addEventListener("click",()=>window.location.reload());
@@ -886,7 +967,14 @@ async function initMailbox3D(){
    letterPage=Math.max(0,Math.min(Math.floor(page),Math.max(0,Math.ceil(totalLetters/pageSize)-1)));
    for(const old of envelopeMeshes){old.traverse(part=>{if(part.geometry)part.geometry.dispose();if(part.material&&!Array.isArray(part.material))part.material.dispose()})}
    envelopeGroup.clear();envelopeMeshes.length=0;
-   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+160;
+   const first=letterPage*pageSize,count=Math.min(pageSize,totalLetters-first),startTime=performance.now()+160,landings=[];
+   const nextLanding=()=>{
+    for(let attempt=0;attempt<90;attempt++){
+     const point={x:(Math.random()-.5)*5.1,z:1.05+Math.random()*3.25};
+     if(landings.every(existing=>Math.hypot(existing.x-point.x,(existing.z-point.z)*1.15)>.88)){landings.push(point);return point}
+    }
+    const point={x:(Math.random()-.5)*5.1,z:1.05+Math.random()*3.25};landings.push(point);return point;
+   };
    for(let local=0;local<count;local++){
     const index=first+local,record=letterRecords[index]||{},style=String(record.letter_style||record.letterStyle||record.style||"classic").toLowerCase(),palette=envelopePalettes[style]||envelopePalettes.classic;
     const paper=mat(palette.paper,.76),flapMat=mat(palette.flap,.8),inkMat=new THREE.MeshStandardMaterial({color:palette.ink,roughness:.9}),edgeMat=mat(palette.edge,.62),sealMat=mat(palette.seal,.38,.08);
@@ -902,11 +990,11 @@ async function initMailbox3D(){
     const seal=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12),sealMat);seal.scale.set(1,.78,.42);seal.position.set(.235,.135,.105);g.add(seal);
     const sealMark=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),new THREE.MeshBasicMaterial({color:palette.ink}));sealMark.position.set(.235,.135,.13);g.add(sealMark);
     // The envelope starts OUTSIDE the front mail slot, then travels forward and downward.
-    const landX=(local%2?-.95:.95)+(Math.floor(local/2)%3-.8)*.22,landZ=1.55+(Math.floor(local/3)%3)*.48,landY=.62;
+    const landing=nextLanding(),landX=landing.x,landZ=landing.z,landY=.62;
     const startX=local%2?-.12:.12,startZ=1.12;
     g.position.set(startX,5.72+(local%3)*.09,startZ);
-    g.rotation.set(0,(local%3-.8)*.08,(local%5-2)*.045);g.visible=false;
-    g.userData={letterIndex:index,letterStyle:style,spawnAt:startTime+local*390,started:false,velocityY:-.15,velocityX:(landX-startX)*.52,velocityZ:(landZ-startZ)*.72,angularVelocityX:-1.05+(local%3)*.08,angularVelocity:(local%5-2)*.38,landed:false,bounces:0,landY,landX,landZ,greetingTexture};
+    g.rotation.set(0,(Math.random()-.5)*.32,(Math.random()-.5)*.28);g.visible=false;
+    g.userData={letterIndex:index,letterStyle:style,opened:!!record.opened_at,spawnAt:startTime+local*390,started:false,velocityY:-.15,velocityX:(landX-startX)*.52,velocityZ:(landZ-startZ)*.72,angularVelocityX:-1.05+(Math.random()-.5)*.25,angularVelocity:(Math.random()-.5)*.65,landed:false,bounces:0,landY,landX,landZ,greetingTexture};
     envelopeGroup.add(g);envelopeMeshes.push(g);
    }
    if(letterPageControl){
@@ -922,7 +1010,7 @@ async function initMailbox3D(){
    if(!envelopeMeshes.length)return;
    const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
    raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(envelopeMeshes,true)[0];
-   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx))openFallingLetter(idx)}
+   if(hit){let obj=hit.object;while(obj.parent&&obj.userData.letterIndex===undefined)obj=obj.parent;const idx=obj.userData.letterIndex;if(Number.isInteger(idx)){if(obj.userData.opened)toast("This letter has already been opened.");else openFallingLetter(idx)}}
   };
   renderer.domElement.addEventListener("click",pickEnvelope);
 
@@ -1010,27 +1098,8 @@ $("creatorDialog").addEventListener("close",()=>{if(location.pathname==="/create
 
 document.querySelectorAll('a[href="#how"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigate("/how")}));
 document.querySelectorAll(".brand,.recipient-brand").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigate("/")}));
-$("openLetterMailbox").addEventListener("click",async()=>{if(!mailboxId){$("letterOwnerName").textContent="Mailbox ID is missing. Please reopen your private owner link.";return}await openOwner(mailboxId)});function revealedShareText(){
- const wishes=ownerMessages.map(m=>(m.sender_name||"A friend")+": "+(m.message||"")).join("\n\n");
- return "My Midnight Mail New Year wishes ✨\n\n"+wishes+"\n\nHappy New Year 2027! 💛";
-}
-$("shareWishesWhatsApp").addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}window.open("https://wa.me/?text="+encodeURIComponent(revealedShareText()),"_blank","noopener,noreferrer")});
-$("shareWishesInstagram").addEventListener("click",async()=>{
- if(!ownerReleased){toast("Your letters are still sealed.");return}
- try{
-  const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;
-  const ctx=canvas.getContext("2d");const grad=ctx.createLinearGradient(0,0,1080,1920);grad.addColorStop(0,"#304967");grad.addColorStop(1,"#0b1422");ctx.fillStyle=grad;ctx.fillRect(0,0,1080,1920);
-  ctx.fillStyle="#f4cf91";ctx.textAlign="center";ctx.font="bold 48px Georgia";ctx.fillText("✦ MIDNIGHT MAIL ✦",540,220);
-  ctx.fillStyle="#fff0d6";ctx.font="bold 78px Georgia";ctx.fillText("My New Year",540,390);ctx.fillText("wishes for 2027",540,485);
-  let y=650;ctx.textAlign="left";ctx.font="34px Georgia";
-  for(const m of ownerMessages){const lines=ctx.measureText(m.message||"").width;ctx.fillStyle="#f4cf91";ctx.fillText((m.sender_name||"A friend").slice(0,34),100,y);y+=54;ctx.fillStyle="#fff4df";const words=(m.message||"").split(/\s+/);let line="";for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>880){ctx.fillText(line,100,y);y+=46;line=word}else line=test;if(y>1580)break}if(line&&y<1600){ctx.fillText(line,100,y);y+=46}y+=32;if(y>1650)break}
-  ctx.textAlign="center";ctx.fillStyle="#f4cf91";ctx.font="34px Georgia";ctx.fillText("Wishing you a beautiful 2027 ✨",540,1780);
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!blob)throw Error("Could not create the story image.");
-  const file=new File([blob],"midnight-mail-2027.png",{type:"image/png"});
-  if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"My New Year wishes"});}
-  else{const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="midnight-mail-2027-story.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Story image saved. Upload it to Instagram Stories.");}
- }catch(e){if(e.name!=="AbortError")toast("Could not open sharing. Try again.");}
-});
+$("openLetterMailbox").addEventListener("click",async()=>{if(!mailboxId){$("letterOwnerName").textContent="Mailbox ID is missing. Please reopen your private owner link.";return}await openOwner(mailboxId)});$("shareWishesWhatsApp")?.addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}shareWhatsApp(publicMailboxShareText(urlFor(mailboxId)))});
+$("shareWishesInstagram")?.addEventListener("click",()=>{if(!ownerReleased){toast("Your letters are still sealed.");return}shareStoryImage({eyebrow:"YOU’RE INVITED",title:"Send me a New Year wish",body:"My Midnight Mailbox is open for New Year 2027. Leave me a personal message and make the year brighter.",footer:"Drop a little love in my mailbox ✨",link:urlFor(mailboxId),filename:"midnight-mailbox-invite.png",shareText:publicMailboxShareText(urlFor(mailboxId))})});
 window.addEventListener("scroll",scheduleSessionSave,{passive:true});
 window.addEventListener("pagehide",()=>saveLastSession());
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveLastSession()});
