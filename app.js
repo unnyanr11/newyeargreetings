@@ -137,11 +137,11 @@ async function makeStoryFile(o){
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed.")),"image/png"));
  return new File([blob],o.filename||"midnight-mail.png",{type:"image/png"});
 }
-async function runShareButton(button,action){
+async function runShareButton(button,action,loadingText="Opening…"){
  if(!button||button.dataset.sharing==="true")return;
  const original=button.innerHTML;
  button.dataset.sharing="true";button.disabled=true;button.setAttribute("aria-busy","true");
- button.innerHTML='<span class="share-loading-spinner" aria-hidden="true"></span><span>Opening…</span>';
+ button.innerHTML='<span class="share-loading-spinner" aria-hidden="true"></span><span>'+loadingText+'</span>';
  try{return await action()}finally{
   button.innerHTML=original;button.disabled=false;button.removeAttribute("aria-busy");delete button.dataset.sharing;
  }
@@ -149,17 +149,13 @@ async function runShareButton(button,action){
 function downloadShareImage(file){
  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
 }
-function sharePreparedStoryFile(button,file,o){
+async function sharePreparedStoryFile(button,file,o){
  if(!file)return;
  if(navigator.share&&navigator.canShare?.({files:[file]})){
   const payload={files:[file],title:"Midnight Mail · New Year 2027"};
   if(o.shareText)payload.text=o.shareText;
-  try{
-   const request=navigator.share(payload);
-   if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
-   request.catch(e=>{if(e?.name!=="AbortError")toast(e?.message||"Could not open the share sheet.")}).finally(()=>{if(button){button.disabled=false;button.removeAttribute("aria-busy")}});
-   return;
-  }catch(e){if(e?.name!=="AbortError")toast(e?.message||"Could not open the share sheet.");return;}
+  try{await navigator.share(payload);return}
+  catch(e){if(e?.name==="AbortError")return;toast(e?.message||"Could not open the share sheet.");return}
  }
  downloadShareImage(file);
  if(o.shareTarget==="whatsapp"){shareWhatsApp(publicMailboxShareText(o.link));toast("Image saved. Attach it to WhatsApp before sending.")}
@@ -284,31 +280,20 @@ async function openOwnerUtility(kind){
    if(!value){openLink.setAttribute("aria-disabled","true");openLink.addEventListener("click",e=>e.preventDefault())}
    actions.append(copyButton,openLink);
    if(!privateMode){
-    const instagram=utilityNode("button","button button-quiet","Instagram · Preparing image…");instagram.type="button";instagram.disabled=!value;
-    const whatsapp=utilityNode("button","button button-whatsapp","WhatsApp · Preparing image…");whatsapp.type="button";whatsapp.disabled=!value;
-    let instagramFile=null,whatsappFile=null,shareImagesReady=false,shareImagesError=null;
+    const instagram=utilityNode("button","button button-quiet","Share on Instagram");instagram.type="button";instagram.disabled=!value;
+    const whatsapp=utilityNode("button","button button-whatsapp","Share on WhatsApp");whatsapp.type="button";whatsapp.disabled=!value;
     const shareOptions={
      instagram:mailboxInvitationOptions(value,"portrait","midnight-mailbox-instagram-story.png"),
      whatsapp:mailboxInvitationOptions(value,"square","midnight-mailbox-whatsapp.png")
     };
-    instagram.addEventListener("click",()=>{
-     if(!shareImagesReady){toast(shareImagesError||"Your sharing image is still being prepared. Please try again in a moment.");return}
-     sharePreparedStoryFile(instagram,instagramFile,shareOptions.instagram);
-    });
-    whatsapp.addEventListener("click",()=>{
-     if(!shareImagesReady){toast(shareImagesError||"Your sharing image is still being prepared. Please try again in a moment.");return}
-     sharePreparedStoryFile(whatsapp,whatsappFile,shareOptions.whatsapp);
-    });
-    if(value){
-     Promise.all([makeStoryFile(shareOptions.instagram),makeStoryFile(shareOptions.whatsapp)]).then(([igFile,waFile])=>{
-      instagramFile=igFile;whatsappFile=waFile;shareImagesReady=true;
-      instagram.textContent="Share on Instagram";whatsapp.textContent="Share on WhatsApp";
-     }).catch(e=>{
-      shareImagesError=e?.message||"Could not prepare the sharing images.";
-      instagram.textContent="Retry Instagram image";whatsapp.textContent="Retry WhatsApp image";
-      instagram.classList.add("has-error");whatsapp.classList.add("has-error");
-     });
-    }
+    instagram.addEventListener("click",()=>runShareButton(instagram,async()=>{
+     const file=await makeStoryFile(shareOptions.instagram);
+     await sharePreparedStoryFile(instagram,file,shareOptions.instagram);
+    },"Preparing image…"));
+    whatsapp.addEventListener("click",()=>runShareButton(whatsapp,async()=>{
+     const file=await makeStoryFile(shareOptions.whatsapp);
+     await sharePreparedStoryFile(whatsapp,file,shareOptions.whatsapp);
+    },"Preparing image…"));
     const shareActions=utilityNode("div","owner-link-entry-actions owner-link-share-actions");
     shareActions.append(instagram,whatsapp);card.append(heading,field,actions,shareActions);
    }else card.append(heading,field,actions);
