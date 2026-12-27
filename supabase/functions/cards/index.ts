@@ -48,20 +48,33 @@ Deno.serve(async req=>{
   const {error:insertError}=await db.from("mailbox_messages").insert({mailbox_id:box.id,sender_name:senderName,message,letter_style:letterStyle});if(insertError){console.error("message_submit",insertError.code);return json({message:"Could not save your message. Please try again."},503)}
   try{return json({saved:true,messageCount:await messageCount(box.id)},201)}catch{return json({saved:true},201)}
  }
- const ownerIssue=path.match(/\/mailboxes\/([A-Za-z0-9_-]{32})\/owner-link\/?$/);
- if(req.method==="POST"&&ownerIssue){
-  const gate=await limited(req,"owner-link-rotate",5,3600);if(!gate.allowed)return rateLimited(gate,3600);
-  let body:any;try{body=await req.json()}catch{return json({message:"Invalid JSON."},400)}
-  const currentToken=clean(body.ownerToken,64);
-  if(!/^[A-Za-z0-9_-]{40,50}$/.test(currentToken))return json({message:"A valid current private owner link is required to replace it."},401);
-  const currentHash=await secretHash(currentToken);
-  const {data:box,error}=await db.from("mailboxes").select("id,public_id").eq("public_id",ownerIssue[1]).eq("owner_token_hash",currentHash).maybeSingle();
-  if(error)return json({message:"Mailbox service unavailable."},503);
-  if(!box)return json({message:"The current private owner link is invalid or has already been replaced."},403);
-  const ownerToken=randomSecret(),ownerTokenHash=await secretHash(ownerToken);
-  const {error:updateError}=await db.from("mailboxes").update({owner_token_hash:ownerTokenHash}).eq("id",box.id).eq("owner_token_hash",currentHash);
-  if(updateError)return json({message:"Could not replace your private owner link."},503);
-  return json({ownerToken},201);
+ const ownerOpen=path.match(/\/owner\/([A-Za-z0-9_-]{40,50})\/messages\/(\d+)\/open\/?$/);
+ if(req.method==="POST"&&ownerOpen){
+  const messageId=Number(ownerOpen[2]);if(!Number.isSafeInteger(messageId)||messageId<1)return json({message:"Invalid letter."},400);
+  const hash=await secretHash(ownerOpen[1]);
+  const {data:box,error}=await db.from("mailboxes").select("id,release_at").eq("owner_token_hash",hash).maybeSingle();
+  if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Owner link is invalid or expired."},404);
+  if(Date.now()<new Date(box.release_at).getTime())return json({message:"This letter is still sealed."},409);
+  if(clientClockOutOfRange(req))return json({message:"Your device clock must be within 10 minutes of internet time."},403);
+  const {data:letter,error:openError}=await db.from("mailbox_messages").update({opened_at:new Date().toISOString()}).eq("mailbox_id",box.id).eq("id",messageId).is("opened_at",null).select("id,sender_name,message,letter_style,opened_at").maybeSingle();
+  if(openError){console.error("owner_letter_open",openError.code);return json({message:"This letter could not be opened. Please try again."},503)}
+  if(!letter)return json({message:"This letter has already been opened and cannot be opened again."},409);
+  return json({opened:true,letter});
+ }
+ const ownerDelete=path.match(/\/owner\/([A-Za-z0-9_-]{40,50})\/messages\/(\d+)\/delete\/?$/);
+ if(req.method==="POST"&&ownerDelete){
+  const messageId=Number(ownerDelete[2]);if(!Number.isSafeInteger(messageId)||messageId<1)return json({message:"Invalid letter."},400);
+  const gate=await limited(req,"owner-letter-delete",60,3600);if(!gate.allowed)return rateLimited(gate,3600);
+  const hash=await secretHash(ownerDelete[1]);
+  const {data:box,error}=await db.from("mailboxes").select("id,release_at").eq("owner_token_hash",hash).maybeSingle();
+  if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Owner link is invalid or expired."},404);
+  if(Date.now()<new Date(box.release_at).getTime())return json({message:"Letters cannot be deleted before the reveal."},409);
+  if(clientClockOutOfRange(req))return json({message:"Your device clock must be within 10 minutes of internet time."},403);
+  const {data:deleted,error:deleteError}=await db.from("mailbox_messages").delete().eq("mailbox_id",box.id).eq("id",messageId).not("opened_at","is",null).select("id");
+  if(deleteError){console.error("owner_letter_delete",deleteError.code);return json({message:"The letter could not be deleted. Please try again."},503)}
+  if(!deleted?.length)return json({message:"This opened letter no longer exists."},404);
+  let total=0;try{total=await messageCount(box.id)}catch{return json({deleted:true,messageCount:null})}
+  return json({deleted:true,messageCount:total});
  }
  const owner=path.match(/\/owner\/([A-Za-z0-9_-]{40,50})\/?$/);
  if(req.method==="GET"&&owner){
@@ -73,7 +86,7 @@ Deno.serve(async req=>{
   if(Date.now()<new Date(box.release_at).getTime())return json({...summary,released:false,summary:true});
   if(clientClockOutOfRange(req))return json({...summary,released:false,clockMismatch:true,summary:true});
   if(requestUrl.searchParams.get("summary")==="1")return json({...summary,released:true,summary:true});
-  const {data:messages,error:messageError}=await db.from("mailbox_messages").select("sender_name,message,letter_style").eq("mailbox_id",box.id).order("id",{ascending:true}).limit(500);
+  const {data:messages,error:messageError}=await db.from("mailbox_messages").select("id,sender_name,letter_style,opened_at").eq("mailbox_id",box.id).order("id",{ascending:true}).limit(500);
   if(messageError)return json({message:"Messages could not be loaded."},503);
   return json({owner:true,released:true,id:box.public_id,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total,messages:messages||[]});
  }
@@ -82,8 +95,8 @@ Deno.serve(async req=>{
   const {data:box,error}=await db.from("mailboxes").select("id,owner_name,release_at").eq("public_id",get[1]).maybeSingle();if(error)return json({message:"Mailbox service unavailable."},503);if(!box)return json({message:"Mailbox not found."},404);
   if(Date.now()<new Date(box.release_at).getTime()){try{return json({released:false,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:await messageCount(box.id)})}catch{return json({released:false,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:null})}}
   if(clientClockOutOfRange(req))return json({released:false,clockMismatch:true,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:await messageCount(box.id)});
-  const {data:messages,error:messageError}=await db.from("mailbox_messages").select("sender_name,message").eq("mailbox_id",box.id).order("id",{ascending:true}).limit(500);if(messageError)return json({message:"Messages could not be loaded."},503);
-  return json({released:true,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:messages?.length??0,messages:messages||[]})
+  let total=0;try{total=await messageCount(box.id)}catch{return json({message:"Mailbox service unavailable."},503)}
+  return json({released:true,ownerName:box.owner_name,releaseAt:box.release_at,messageCount:total,messages:[]})
  }
  return json({message:"Not found."},404)
 });
