@@ -210,15 +210,22 @@ async function initMailbox3D(){
   const label=new THREE.Mesh(new THREE.PlaneGeometry(1.12,.35),new THREE.MeshBasicMaterial({map:labelTexture,transparent:true,depthWrite:false}));label.position.set(0,3.02,.572);scene.add(label);
   const treeMat=new THREE.MeshStandardMaterial({color:0x183b39,roughness:1});
   const trunkMat=new THREE.MeshStandardMaterial({color:0x68452f,roughness:1});
-  for(const [x,z,s] of [[-2.65,-1.3,1.1],[2.7,-1.5,1.2],[-3.2,1.1,.82],[3.1,1.2,.9]]){
+  // A quieter winter garden: two framing pines leave the mailbox and falling letters unobstructed.
+  for(const [x,z,s] of [[-2.55,-1.18,.92],[2.55,-1.18,.92]]){
    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,.55,7),trunkMat);trunk.position.set(x,.28,z);scene.add(trunk);
    for(let k=0;k<3;k++){const tier=new THREE.Mesh(new THREE.ConeGeometry((.62-k*.12)*s,.95,9),treeMat);tier.position.set(x,.75+k*.48,z);scene.add(tier)}
    const topper=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),gold);topper.position.set(x,2.15*s,z);scene.add(topper);
   }
   const lanternMat=new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa83d,emissiveIntensity:1.8});
   for(const x of [-2.05,2.05]){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.12,12,12),lanternMat);lamp.position.set(x,.42,.55);scene.add(lamp);const glow=new THREE.PointLight(0xffc477,5,2.8);glow.position.copy(lamp.position);scene.add(glow)}
-  const snowBase=new THREE.Mesh(new THREE.CylinderGeometry(3.25,3.25,.18,72),snow);snowBase.position.y=-.08;scene.add(snowBase);
+  const iceSide=new THREE.MeshStandardMaterial({color:0x8daec4,roughness:.52,metalness:.08});
+  const snowBase=new THREE.Mesh(new THREE.CylinderGeometry(3.25,3.25,.36,72),[snow,iceSide,iceSide]);snowBase.position.y=-.16;snowBase.receiveShadow=true;scene.add(snowBase);
+  const baseRim=new THREE.Mesh(new THREE.TorusGeometry(3.22,.045,8,96),new THREE.MeshStandardMaterial({color:0xd7e8ef,roughness:.5,metalness:.12}));baseRim.rotation.x=Math.PI/2;baseRim.position.y=-.27;scene.add(baseRim);
   const snowMound=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),snow);snowMound.scale.set(3.15,.22,1.75);snowMound.position.set(0,.02,0);snowMound.receiveShadow=true;scene.add(snowMound);
+  // Low snow banks soften the edge of the garden without hiding the circular platform.
+  for(const [x,z,r] of [[-2.15,.75,.34],[2.12,.72,.3],[-1.65,-1.75,.28],[1.7,-1.7,.3]]){
+   const bank=new THREE.Mesh(new THREE.SphereGeometry(r,16,10),snow);bank.scale.y=.48;bank.position.set(x,.08,z);bank.receiveShadow=true;scene.add(bank);
+  }
   const stars=new THREE.Group();for(let i=0;i<38;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+(i%3)*.008,8,8),new THREE.MeshBasicMaterial({color:i%4===0?0xffd995:0xc9d9ed}));dot.position.set((Math.random()-.5)*7,1.2+Math.random()*4,(Math.random()-.5)*2.8-1.2);stars.add(dot)}scene.add(stars);
   const group=new THREE.Group();group.add(body,roof,slot,flagStem,flag,label);scene.add(group);
   scene.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
