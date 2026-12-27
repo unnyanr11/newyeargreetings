@@ -122,7 +122,7 @@ function scheduleAtTrustedTime(releaseAt,callback){
  const arm=()=>{
   if(!trustedClock){syncTrustedClock().then(arm).catch(()=>{releaseTimer=setTimeout(arm,300000)});return}
   const remaining=target-trustedNow();
-  if(remaining<=0){releaseTimer=setTimeout(()=>{releaseTimer=null;callback()},250);return}
+  if(remaining<=0){releaseTimer=setTimeout(()=>{releaseTimer=null;callback()},30000);return}
   releaseTimer=setTimeout(arm,Math.min(remaining,2147480000));
  };
  arm();
